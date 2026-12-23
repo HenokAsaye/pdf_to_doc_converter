@@ -34,6 +34,9 @@ class ConversionJob:
     on_progress: Callable[[int, int], None] | None = None
     """Called as pages are extracted, with how many of job.pages are done and
     the total. Only the layout engine calls it; the pdf2docx engine ignores it."""
+    strict: bool = False
+    """Whether a page that cannot be converted stops the conversion, instead of
+    being reported in PageCounts.failed."""
 
 
 class Engine(Protocol):
@@ -44,7 +47,8 @@ class Engine(Protocol):
 
     def convert(self, job: ConversionJob) -> PageCounts:
         """Write job.pages of job.document to job.output as .docx and return
-        how many pages were converted, and how many of them were read by OCR.
+        how many pages were converted, how many of them were read by OCR, and
+        which pages could not be converted.
 
         Raise pdf2doc.errors.ConversionError for problems the user can act on.
         """

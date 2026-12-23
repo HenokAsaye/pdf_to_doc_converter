@@ -31,7 +31,8 @@ class Extent:
 
 
 def page_extent(content: PageContent) -> Extent | None:
-    """The extent of everything on the page, or None for an empty page."""
+    """The extent of everything on the page, or None for an empty page. A page
+    kept as an image has none, so it does not change the margins of the others."""
     boxes = [(s.x0, s.y0, s.x1, s.y1) for s in content.spans]
     boxes += [(r.x0, r.y, r.x1, r.y) for r in content.rules]
     boxes += [(p.x0, p.y0, p.x1, p.y1) for p in content.pictures]

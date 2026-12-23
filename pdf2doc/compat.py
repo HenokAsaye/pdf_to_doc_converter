@@ -51,6 +51,7 @@ class Converter:
         *,
         multi_processing: bool = False,
         cpu_count: int = 0,
+        ignore_page_error: bool = True,
     ) -> ConversionResult:
         """Write the PDF as .docx to docx_filename (a path or a binary
         stream). Choose pages with start/end (0-based, end exclusive) or with
@@ -58,7 +59,9 @@ class Converter:
 
         multi_processing and cpu_count mirror pdf2docx: with multi_processing
         the pages are converted in cpu_count worker processes, or every
-        available core when cpu_count is 0."""
+        available core when cpu_count is 0. ignore_page_error mirrors it too:
+        set it to False to raise ConversionError when a page cannot be converted,
+        instead of keeping that page as an image."""
         if pages is not None:
             start, end = None, None
         return convert(
@@ -71,6 +74,7 @@ class Converter:
             engine=self._engine,
             workers=_workers(multi_processing, cpu_count),
             config=self._config,
+            strict=not ignore_page_error,
         )
 
     def close(self) -> None:

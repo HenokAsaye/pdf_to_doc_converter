@@ -66,7 +66,9 @@ def layout_page(
         *(_columns_block(region, config) for region in split.regions),
     ]
     blocks.sort(key=lambda b: b.top)
-    return PageLayout(width=content.width, height=content.height, blocks=blocks)
+    return PageLayout(
+        width=content.width, height=content.height, blocks=blocks, image=content.image
+    )
 
 
 def _flow(

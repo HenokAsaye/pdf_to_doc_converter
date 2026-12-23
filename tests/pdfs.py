@@ -48,3 +48,61 @@ def build_pdf(
     doc.save(path)
     doc.close()
     return str(path)
+
+
+def build_damaged_pdf(directory: Path, pages: int = 3, name: str = "damaged.pdf") -> str:
+    """A PDF whose page 1 (counting from 0) holds a JPEG cut off partway. MuPDF
+    draws the page, but Word's image reader raises on it. Every page has text."""
+    path = Path(directory) / name
+    doc = _numbered_pages(pages)
+    picture = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 60, 60))
+    picture.clear_with(120)
+    jpeg = picture.tobytes("jpeg")
+    doc[1].insert_image((100, 200, 300, 400), stream=jpeg)
+    xref = doc[1].get_images()[0][0]
+    doc.update_stream(xref, jpeg[:200], compress=False)
+    doc.xref_set_key(xref, "Filter", "/DCTDecode")
+    doc.save(path)
+    doc.close()
+    return str(path)
+
+
+def build_pdf_with_missing_page(directory: Path, pages: int = 3) -> str:
+    """A PDF that claims one page more than it has, so the last cannot be opened."""
+    path = Path(directory) / "missing.pdf"
+    doc = _numbered_pages(pages)
+    tree = int(doc.xref_get_key(doc.pdf_catalog(), "Pages")[1].split()[0])
+    doc.xref_set_key(tree, "Count", str(pages + 1))
+    doc.save(path)
+    doc.close()
+    return str(path)
+
+
+def build_pdf_with_unwritable_text(directory: Path) -> str:
+    """Three pages, of which page 1 (counting from 0) says one of its letters is
+    U+FFFE, a character that XML, and so a .docx, cannot hold."""
+    path = Path(directory) / "unwritable.pdf"
+    doc = pymupdf.open()
+    for index, font in enumerate(("helv", "cour", "helv")):
+        doc.new_page().insert_text((LEFT, 72), f"Page {index + 1} content", fontname=font)
+    cmap = doc.get_new_xref()
+    doc.update_object(cmap, "<<>>")
+    doc.update_stream(
+        cmap,
+        b"/CIDInit /ProcSet findresource begin 12 dict begin begincmap\n"
+        b"/CMapName /Bad def /CMapType 2 def\n"
+        b"1 begincodespacerange <00> <ff> endcodespacerange\n"
+        b"1 beginbfchar <50> <FFFE> endbfchar endcmap end end",
+        new=True,
+    )
+    doc.xref_set_key(doc.get_page_fonts(1)[0][0], "ToUnicode", f"{cmap} 0 R")
+    doc.save(path)
+    doc.close()
+    return str(path)
+
+
+def _numbered_pages(count: int) -> pymupdf.Document:
+    doc = pymupdf.open()
+    for index in range(count):
+        doc.new_page(width=612, height=792).insert_text((LEFT, 72), f"Page {index + 1} content")
+    return doc

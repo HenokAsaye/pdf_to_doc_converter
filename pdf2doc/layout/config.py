@@ -31,7 +31,11 @@ class LayoutConfig:
     min_image_side: float = 4.0
     """Images smaller than this on either side are ignored."""
     image_dpi: int = 150
-    """Resolution for re-rendering images in formats Word cannot embed."""
+    """Resolution for re-rendering images in formats Word cannot embed, and for
+    the image that stands in for a page that could not be converted."""
+    page_image_max_pixels: int = 25_000_000
+    """Largest image that stands in for a page; very large pages get a lower
+    resolution so they fit."""
 
     # Lines and segments
     row_baseline_tolerance: float = 0.4

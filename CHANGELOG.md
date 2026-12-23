@@ -8,6 +8,12 @@ include breaking changes.
 ## [Unreleased]
 
 ### Added
+- A page that cannot be converted no longer stops the whole PDF. The other pages
+  are converted, and the failed one is kept as an image of the page, or left
+  blank if it cannot be drawn. A warning gives its number and the reason, and
+  `ConversionResult.failed_pages` lists it. The `strict` argument to `convert()`,
+  `--strict`, or pdf2docx's `ignore_page_error=False` on `Converter.convert`
+  fails the PDF instead.
 - Tables keep more of their look. Each side of a cell keeps the width and
   color of the line drawn along it, and a side the PDF leaves undrawn has none,
   instead of every table getting the same thin grid. Cells keep their shading.
@@ -85,6 +91,8 @@ include breaking changes.
   has no clean crop.
 
 ### Changed
+- `pages_converted` no longer counts pages that the pdf2docx engine left out
+  because it could not write them. They are listed in `failed_pages`.
 - Two tables that follow each other directly get an empty 1-point paragraph
   between them, so Word keeps them apart instead of joining them into one.
 - An engine's `convert` returns `PageCounts` (pages converted, pages read by

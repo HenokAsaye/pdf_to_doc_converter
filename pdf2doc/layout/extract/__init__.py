@@ -6,7 +6,7 @@ import pymupdf
 
 from pdf2doc.layout.config import LayoutConfig
 from pdf2doc.layout.extract.drawings import apply_underlines, find_edges, find_fills, find_rules
-from pdf2doc.layout.extract.images import extract_picture
+from pdf2doc.layout.extract.images import extract_picture, page_as_image
 from pdf2doc.layout.extract.metadata import read_info
 from pdf2doc.layout.extract.ocr import (
     OcrMode,
@@ -25,7 +25,7 @@ from pdf2doc.layout.extract.tables import (
 from pdf2doc.layout.extract.text import link_markers, read_text, uri_links
 from pdf2doc.layout.model import PageContent, RotatedLine, Span, TableBox
 
-__all__ = ["OcrMode", "check_language", "extract_page", "read_info"]
+__all__ = ["OcrMode", "check_language", "extract_page", "page_as_image", "read_info"]
 
 
 def extract_page(

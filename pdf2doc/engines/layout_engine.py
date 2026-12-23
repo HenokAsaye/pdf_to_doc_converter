@@ -21,4 +21,5 @@ class LayoutEngine:
             source=job.source,
             password=job.password,
             on_progress=job.on_progress,
+            strict=job.strict,
         )

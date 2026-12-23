@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import logging
 import os
 import sys
 import time
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from typing import TextIO
 
 import pymupdf
@@ -113,6 +116,12 @@ def build_parser() -> argparse.ArgumentParser:
         "speed up long documents; the output is identical. Used by the layout "
         "engine only; the pdf2docx engine ignores it.",
     )
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="Fail a PDF if any of its pages cannot be converted, and write no "
+        "output for it. By default the page is kept as an image, with a warning.",
+    )
     engines = "; ".join(f"'{name}' {get_engine(name).description}" for name in engine_names())
     parser.add_argument(
         "--engine",
@@ -125,7 +134,8 @@ def build_parser() -> argparse.ArgumentParser:
         "-q",
         "--quiet",
         action="store_true",
-        help="Print only errors and, for several PDFs, the final summary. No progress bar.",
+        help="Print only errors and warnings and, for several PDFs, the final summary. "
+        "No progress bar.",
     )
     verbosity.add_argument(
         "-v",
@@ -178,11 +188,12 @@ def main(argv: list[str] | None = None) -> int:
         position = 1 if outer is not None else 0
         progress = _Progress(f"'{item.source}'", bars, args.verbose, position=position)
         started = time.perf_counter()
+        name = f"{item.source}: " if batch and item.problem is None else ""
         try:
-            summary = _convert(item, args, progress)
+            with _warnings(f"pdf2doc: {name}", bars):
+                summary = _convert(item, args, progress)
         except (ValidationError, ConversionError, OSError) as exc:
             failed += 1
-            name = f"{item.source}: " if batch and item.problem is None else ""
             _report(f"pdf2doc: {name}{exc}", sys.stderr, _RED, err_color, bars)
         else:
             if args.verbose:
@@ -222,11 +233,40 @@ def _convert(item: BatchItem, args: argparse.Namespace, progress: _Progress) -> 
         lang=args.lang,
         workers=args.workers,
         on_progress=progress,
+        strict=args.strict,
     )
+    failed = f", {len(result.failed_pages)} failed" if result.failed_pages else ""
     return (
         f"Converted {result.pages_converted} page(s) to '{result.output_path}': "
-        f"{result.native_pages} native, {result.ocr_pages} via OCR."
+        f"{result.native_pages} native, {result.ocr_pages} via OCR{failed}."
     )
+
+
+class _WarningHandler(logging.Handler):
+    """Passes each logged message to write."""
+
+    def __init__(self, write: Callable[[str], None]) -> None:
+        super().__init__(logging.WARNING)
+        self._write = write
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self._write(record.getMessage())
+
+
+@contextmanager
+def _warnings(prefix: str, bars: bool) -> Iterator[None]:
+    """Print the warnings pdf2doc logs, such as a page that failed, to standard
+    error, clear of the progress bar."""
+    logger = logging.getLogger("pdf2doc")
+    handler = _WarningHandler(lambda text: _report(f"{prefix}{text}", sys.stderr, bars=bars))
+    propagate = logger.propagate
+    logger.addHandler(handler)
+    logger.propagate = False
+    try:
+        yield
+    finally:
+        logger.propagate = propagate
+        logger.removeHandler(handler)
 
 
 class _Progress:

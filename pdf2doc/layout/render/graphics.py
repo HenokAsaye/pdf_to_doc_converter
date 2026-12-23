@@ -8,7 +8,7 @@ from docx.enum.text import WD_LINE_SPACING
 from docx.image.exceptions import UnrecognizedImageError
 from docx.shared import Pt
 
-from pdf2doc.layout.model import RULE_LINE, FloatingPicture, PictureBlock, RuleBlock
+from pdf2doc.layout.model import RULE_LINE, FloatingPicture, Picture, PictureBlock, RuleBlock
 from pdf2doc.layout.render.oxml import anchored, bottom_border
 
 
@@ -44,6 +44,22 @@ def render_floating(paragraph, floating: FloatingPicture) -> None:
     except UnrecognizedImageError:
         return
     anchor = anchored(inline, picture.x0, picture.y0, floating.gap_left, floating.gap_right)
+    paragraph.add_run()._r.add_drawing(anchor)
+
+
+def render_page_image(document, picture: Picture, page_break_before: bool) -> None:
+    """Cover the page with a picture of it. The picture is anchored to the page
+    instead of set in line, where a picture as tall as the page leaves no room
+    for the line's own descent and spills onto a blank page."""
+    paragraph = document.add_paragraph()
+    if page_break_before:
+        paragraph.paragraph_format.page_break_before = True
+    inline = paragraph.part.new_pic_inline(
+        BytesIO(picture.data),
+        width=Pt(picture.x1 - picture.x0),
+        height=Pt(picture.y1 - picture.y0),
+    )
+    anchor = anchored(inline, picture.x0, picture.y0, wrap=False)
     paragraph.add_run()._r.add_drawing(anchor)
 
 

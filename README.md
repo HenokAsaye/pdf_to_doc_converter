@@ -79,6 +79,7 @@ pdf2doc.convert("scan.pdf", "scan.docx", ocr="force")  # OCR (needs Tesseract)
 pdf2doc.convert("scan.pdf", "scan.docx", lang="eng+fra")  # OCR languages
 pdf2doc.convert("long.pdf", "long.docx", workers=4)  # convert pages in parallel
 pdf2doc.convert("big.pdf", on_progress=lambda done, total: print(done, "/", total))
+pdf2doc.convert("report.pdf", strict=True)  # raise if any page cannot be converted
 ```
 
 `on_progress`, if given, is called as pages are extracted, with how many of
@@ -111,6 +112,31 @@ print(result.pages_converted, result.ocr_pages)  # pages in all, pages read by O
 Errors the user can act on (unreadable PDF, wrong password, pages out of
 range) raise `pdf2doc.ConversionError`.
 
+### Pages that cannot be converted
+
+If a page fails, for example because an image in it is damaged, the other pages
+are still converted. The failed page is kept in its place as an image, so you can
+read it but not edit its text. A page too damaged to draw is left blank. The
+result lists the failed pages as 0-based indexes, and `pages_converted` does not
+count them:
+
+```python
+result = pdf2doc.convert("report.pdf", "report.docx")
+if result.failed_pages:
+    print("Check these pages:", result.failed_pages)  # such as (1, 7)
+```
+
+Each failure is also logged as a warning, with the page and the reason, to the
+`pdf2doc` logger of Python's `logging` module. With `strict=True` the first page
+that fails raises `ConversionError`, and no `.docx` is written.
+
+The pdf2docx engine leaves a failed page out of the `.docx` instead of keeping an
+image of it, and still lists it in `failed_pages`. With `strict=True`, the page
+number in its error message counts from 1.
+
+A problem that affects every page, such as Tesseract not being installed for a
+scanned PDF, still stops the conversion.
+
 To tune how the layout is interpreted, pass a `LayoutConfig`. Every threshold
 is documented in `pdf2doc/layout/config.py`:
 
@@ -138,8 +164,10 @@ cv.close()
 
 `Converter.convert` accepts pdf2docx's `multi_processing` and `cpu_count`
 keywords, converting the pages in `cpu_count` worker processes (every core
-when `cpu_count` is 0). `convert` returns a `ConversionResult` with
-`output_path`, `pages_converted`, `native_pages`, and `ocr_pages`.
+when `cpu_count` is 0). It also accepts `ignore_page_error`, which is `True` by
+default as in pdf2docx; `False` is the same as `strict=True`. `convert` returns a
+`ConversionResult` with `output_path`, `pages_converted`, `native_pages`,
+`ocr_pages`, and `failed_pages`.
 
 ## Command line
 
@@ -155,7 +183,8 @@ pdf2doc input.pdf --ocr force           # OCR every page (needs Tesseract)
 pdf2doc input.pdf --lang amh            # OCR in Amharic (default: eng)
 pdf2doc input.pdf --workers 4           # convert pages in 4 processes
 pdf2doc input.pdf --engine pdf2docx     # use the pdf2docx engine (see below)
-pdf2doc input.pdf --quiet               # only errors and the final summary
+pdf2doc input.pdf --strict              # fail if any page cannot be converted
+pdf2doc input.pdf --quiet               # only errors, warnings, final summary
 pdf2doc input.pdf --verbose             # announce each file, show elapsed time
 ```
 
@@ -166,8 +195,8 @@ While converting, a progress bar for the current file (and, with several
 PDFs, one for the batch) appears on standard error when it is a terminal; it
 is left out otherwise, such as when the output is redirected to a file or a
 pipe, so nothing stray ends up in it. `--quiet` turns it off too, along with
-the per-file "Converted ..." line; errors and, for several PDFs, the final
-"Done: ..." line are still printed. `--verbose` instead adds a line before
+the per-file "Converted ..." line; errors, warnings and, for several PDFs, the
+final "Done: ..." line are still printed. `--verbose` instead adds a line before
 each file naming it and its page count, and the time it took after. Output is
 in color when standard output or standard error is a terminal, unless the
 `NO_COLOR` environment variable is set (see [no-color.org](https://no-color.org/)).
@@ -194,6 +223,18 @@ Converted 3 page(s) to './converted/a.docx': 3 native, 0 via OCR.
 pdf2doc: ./docs/bad.pdf: Could not open './docs/bad.pdf' as a PDF: ...
 Done: 1 succeeded, 1 failed.
 ```
+
+A page that fails does not stop its PDF either (see
+[Pages that cannot be converted](#pages-that-cannot-be-converted)). It is printed
+as a warning and counted on the PDF's line:
+
+```text
+pdf2doc: Page 1 (counting from 0) could not be converted (Exception: unexpected end of file); it was kept as an image.
+Converted 2 page(s) to 'report.docx': 2 native, 0 via OCR, 1 failed.
+```
+
+Such a PDF counts as converted unless you pass `--strict`, which fails it and
+writes no `.docx` for it.
 
 The exit code is 0 when every PDF was converted and 1 when any failed. Errors go
 to standard error, so `2> errors.txt` collects them. A PDF whose `.docx` already

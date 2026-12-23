@@ -374,3 +374,27 @@ def test_stamps_are_read_with_the_page_when_it_is_turned(tesseract):
 
     assert "Stamp" in "".join(span.text for span in result.spans)
     assert result.has_stamps
+
+
+@pytest.mark.parametrize(
+    ("message", "stops"),
+    [
+        ("Error in pixRead: image is damaged", False),
+        ("Failed loading language 'xyz' Could not initialize tesseract.", True),
+    ],
+)
+def test_only_missing_language_data_stops_the_whole_conversion(
+    tesseract, monkeypatch, message, stops
+):
+    pytesseract = pytest.importorskip("pytesseract")
+    tesseract(b"")
+
+    def fail(image, **kwargs):
+        raise pytesseract.TesseractError(1, message)
+
+    monkeypatch.setattr(pytesseract, "image_to_pdf_or_hocr", fail)
+
+    with pytest.raises((ConversionError, RuntimeError), match="could not read the page") as caught:
+        recognize_page(letter_page(), [], DEFAULT_CONFIG)
+
+    assert isinstance(caught.value, ConversionError) is stops

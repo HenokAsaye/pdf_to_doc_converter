@@ -14,6 +14,7 @@ from docx.oxml.ns import qn
 from docx.shared import Pt
 from lxml import etree
 
+from pdf2doc.errors import PageErrors
 from pdf2doc.layout.config import LayoutConfig
 from pdf2doc.layout.model import (
     Block,
@@ -22,6 +23,7 @@ from pdf2doc.layout.model import (
     DocumentInfo,
     DocumentSetup,
     Margins,
+    PageLayout,
     Paragraph,
     PictureBlock,
     RotatedTextBlock,
@@ -29,7 +31,7 @@ from pdf2doc.layout.model import (
     Section,
     TableBlock,
 )
-from pdf2doc.layout.render.graphics import render_picture, render_rule
+from pdf2doc.layout.render.graphics import render_page_image, render_picture, render_rule
 from pdf2doc.layout.render.oxml import half_point
 from pdf2doc.layout.render.rotated import render_rotated
 from pdf2doc.layout.render.table import render_columns, render_table
@@ -45,12 +47,15 @@ def render(
     sections: list[Section], setup: DocumentSetup, output: str | BinaryIO, config: LayoutConfig
 ) -> None:
     """Build the .docx for the analyzed sections and save it to output, a path
-    or a writable binary stream."""
+    or a writable binary stream. If any page cannot be written, raise PageErrors
+    naming every such page, and save nothing."""
     document = Document()
     _set_defaults(document, setup.body)
     _set_properties(document, setup.info)
     _add_font_hints(document, setup.font_classes)
 
+    errors: dict[int, Exception] = {}
+    position = 0
     for index, section in enumerate(sections):
         word_section = (
             document.sections[0] if index == 0 else document.add_section(WD_SECTION.NEW_PAGE)
@@ -58,17 +63,38 @@ def render(
         for number, page in enumerate(section.pages):
             if number == 0:
                 _set_geometry(word_section, (page.width, page.height), section.margins)
-            elif page.break_before and page.blocks:
-                page.blocks[0].page_break_before = True
-            elif page.break_before:
-                document.add_paragraph().paragraph_format.page_break_before = True
-            for block in page.blocks:
-                _render_block(document, block, setup.body, section.margins, config)
+            try:
+                breaks = number > 0 and page.break_before
+                _render_page(document, page, breaks, setup.body, section.margins, config)
+            except Exception as exc:
+                errors[position] = exc
+            position += 1
+    if errors:
+        raise PageErrors(errors)
 
     body_element = document.element.body
     if len(body_element) < 2 or body_element[-2].tag == qn("w:tbl"):
         document.add_paragraph()
     _save(document, output)
+
+
+def _render_page(
+    document,
+    page: PageLayout,
+    break_before: bool,
+    body: BodyFont,
+    margins: Margins,
+    config: LayoutConfig,
+) -> None:
+    if page.image is not None:
+        render_page_image(document, page.image, break_before)
+        return
+    if break_before and page.blocks:
+        page.blocks[0].page_break_before = True
+    elif break_before:
+        document.add_paragraph().paragraph_format.page_break_before = True
+    for block in page.blocks:
+        _render_block(document, block, body, margins, config)
 
 
 def _render_block(

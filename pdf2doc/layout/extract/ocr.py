@@ -45,6 +45,9 @@ LANGUAGE = re.compile(r"[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)?")
 LISTED_LANGUAGE = re.compile(r"[a-z_]+")
 """The language codes pytesseract.get_languages() reports; it skips others."""
 
+_NOT_STARTED = "Could not initialize tesseract"
+"""What Tesseract prints when it cannot load the data for the languages asked for."""
+
 SIZE_PER_HEIGHT = 1.08
 """Font size of proportional text as a multiple of Tesseract's line height
 (x_size), measured on rendered Helvetica and Times."""
@@ -294,7 +297,11 @@ def recognize_page(
             image.convert("L"), lang=config.ocr_language, extension="hocr"
         )
     except pytesseract.TesseractError as exc:
-        raise ConversionError(f"Tesseract could not read the page: {exc}") from exc
+        message = f"Tesseract could not read the page: {exc}"
+        # A ConversionError stops the conversion; anything else fails this page
+        # only. Without its language data Tesseract can read no page at all.
+        error = ConversionError if _NOT_STARTED in str(exc) else RuntimeError
+        raise error(message) from exc
     result = parse_hocr(hocr)
 
     words = [word for line in result.lines for word in line.words]

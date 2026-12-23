@@ -7,10 +7,12 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 
 from pdf2doc.engines.base import ConversionJob
-from pdf2doc.errors import ConversionError
+from pdf2doc.errors import ConversionError, page_failed
 from pdf2doc.layout import PageCounts
 
 INSTALL_HINT = "pip install 'pdf2doc-layout[pdf2docx]'"
+
+_logger = logging.getLogger(__name__)
 
 
 class Pdf2DocxEngine:
@@ -31,23 +33,43 @@ class Pdf2DocxEngine:
         else:
             converter = Converter(stream=job.source, password=job.password)
         try:
-            with _quiet_logging():
+            with _quiet_logging() as reasons:
                 # pdf2docx's own multi_processing only works for a continuous
                 # start/end range, not the page list we always pass, so this
                 # engine ignores job.workers and converts in one process.
-                converter.convert(job.output, pages=list(job.pages))
-            return PageCounts(sum(1 for page in converter.pages if page.finalized))
+                converter.convert(
+                    job.output, pages=list(job.pages), ignore_page_error=not job.strict
+                )
+            for index in job.pages:
+                if not converter.pages[index].finalized:
+                    reasons.setdefault(index, "pdf2docx could not read it")
+            for index, reason in sorted(reasons.items()):
+                _logger.warning("%s; pdf2docx left it out.", page_failed(index, reason))
+            return PageCounts(len(job.pages) - len(reasons), failed=tuple(sorted(reasons)))
         finally:
             converter.close()
 
 
 @contextmanager
-def _quiet_logging() -> Iterator[None]:
-    """Suppress pdf2docx's per-page INFO logging, which goes to the root logger."""
+def _quiet_logging() -> Iterator[dict[int, str]]:
+    """Suppress pdf2docx's logging about pages, which goes to the root logger,
+    and yield the pages it logs as ignored, with why. pdf2docx reports a page it
+    fails to write nowhere else."""
+    reasons: dict[int, str] = {}
+
+    def collect_ignored(record: logging.LogRecord) -> bool:
+        if not str(record.msg).startswith("Ignore page %d"):
+            return True
+        number, error = record.args
+        reasons[number - 1] = str(error)  # pdf2docx counts pages from 1.
+        return False
+
     root = logging.getLogger()
     previous = root.level
     root.setLevel(logging.WARNING)
+    root.addFilter(collect_ignored)
     try:
-        yield
+        yield reasons
     finally:
+        root.removeFilter(collect_ignored)
         root.setLevel(previous)

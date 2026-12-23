@@ -30,9 +30,13 @@ class ConversionResult:
     output_path: str | None
     """The .docx path, or None when the output was written to a stream."""
     pages_converted: int
+    """How many pages were converted, not counting failed_pages."""
     ocr_pages: int = 0
     """How many of the converted pages were read by OCR; the rest kept what the
     PDF itself holds."""
+    failed_pages: tuple[int, ...] = ()
+    """0-based indexes of the pages that could not be converted, in order. The
+    layout engine keeps each as an image of the page."""
 
     @property
     def native_pages(self) -> int:
@@ -64,6 +68,7 @@ def convert(
     workers: int = 1,
     config: LayoutConfig = DEFAULT_CONFIG,
     on_progress: Callable[[int, int], None] | None = None,
+    strict: bool = False,
 ) -> ConversionResult:
     """Convert a PDF to a Word (.docx) document.
 
@@ -94,6 +99,12 @@ def convert(
 
     on_progress, if given, is called as pages are extracted, with how many of
     the selected pages are done and the total; only the layout engine calls it.
+
+    A page that cannot be converted does not stop the others. It is kept as an
+    image of the page, or left blank if it cannot even be drawn; a warning with
+    its 0-based index is logged to the "pdf2doc" logger, and the result lists it
+    in failed_pages. The pdf2docx engine leaves such a page out instead. With
+    strict, the first such page raises ConversionError and nothing is written.
 
     Raises ConversionError if the PDF cannot be opened or converted, the
     password is missing or wrong, the pages are out of range, the engine is
@@ -126,6 +137,7 @@ def convert(
             ocr=ocr_mode,
             workers=workers,
             on_progress=on_progress,
+            strict=strict,
         )
         counts = selected.convert(job)
     except ConversionError:
@@ -137,7 +149,7 @@ def convert(
         document.close()
 
     output_path = output if isinstance(output, str) else None
-    return ConversionResult(output_path, counts.converted, counts.ocr)
+    return ConversionResult(output_path, counts.converted, counts.ocr, counts.failed)
 
 
 def _ocr_mode(ocr: str) -> OcrMode:

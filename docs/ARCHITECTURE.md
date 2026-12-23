@@ -39,8 +39,9 @@ engines/ registry ──► the selected Engine
 - **`engines/`** maps engine names to implementations of the `Engine`
   protocol in `engines/base.py`. An engine receives one `ConversionJob`
   holding the open document, the page indexes, the output, the original
-  source and password, the `LayoutConfig`, the worker-process count, and an
-  `on_progress` callback. The CLI's `--engine` choices come from this
+  source and password, the `LayoutConfig`, the worker-process count, an
+  `on_progress` callback, and whether a failed page stops the conversion
+  (`strict`). The CLI's `--engine` choices come from this
   registry.
 - **`layout/`** is the default engine: pdf2doc's own layout reconstruction.
   Most contributions land here.
@@ -74,6 +75,27 @@ PDF page ──extract──► PageContent ──analyze──► PageLayout �
    paragraphs the PDF split across pages;
 5. **render** all sections into one `.docx`, one Word section each.
 
+### Pages that fail
+
+An exception while one page is extracted, analyzed, or rendered costs only that
+page. Extraction puts a `PageFailure` in the page's place, holding the reason as
+text, because not every exception can be sent back from a worker process.
+Analysis and rendering try every page, then raise `PageErrors` with the ones
+that failed, and nothing is saved. `pipeline.py` handles both the same way: it
+replaces the page's `PageContent` with one that holds only an image of the page
+(`page_as_image`), logs a warning, and lays the document out again. Starting
+over is needed because pages share margins, fonts, and paragraphs that run from
+one page to the next; it is safe because analysis does not change the
+`PageContent` it reads. Keep it that way.
+
+The image is anchored to the page and has no extent, so it does not affect the
+margins of the other pages. If the image cannot be written to the `.docx`
+either, the conversion stops.
+
+A `ConversionError` raised during extraction means that the problem is not the
+page's, such as OCR that is not installed, and it always stops the conversion.
+For a fault in one page, raise any other exception.
+
 ### Module map
 
 | Module | Responsibility |
@@ -86,7 +108,7 @@ PDF page ──extract──► PageContent ──analyze──► PageLayout �
 | `layout/extract/text.py` | Text spans, split at link boundaries; markers for icon-only links; rotated and vertical text as separate lines. |
 | `layout/extract/drawings.py` | Horizontal rules, underlines, the strokes that outline tables (with the line each draws), and the filled rectangles that shade cells. |
 | `layout/extract/tables.py` | Tables drawn with lines: grid, merged cells, the text in each cell, the line along each side, shading, and tables inside cells. |
-| `layout/extract/images.py` | Raster images. |
+| `layout/extract/images.py` | Raster images, and the image of a whole page that stands in for one that failed. |
 | `layout/extract/scan.py` | Decides whether a page is a scan, from the images that cover it (one, or touching strips) and the text drawn on it; finds the stamps in its margins. |
 | `layout/extract/ocr.py` | Optional Tesseract OCR turns a scanned page upright and reads it as positioned text spans at shared sizes, with spacing that matches the scan's widths. It can also reuse an embedded OCR text layer, grouping it by line and retaining the raster when that text is sparse. |
 | `layout/extract/scan_pictures.py` | Finds isolated picture regions in a flattened searchable scan using raster edges outside the embedded word boxes, and reports when one has no clean crop so the scan is kept. |
@@ -105,7 +127,7 @@ PDF page ──extract──► PageContent ──analyze──► PageLayout �
 | `layout/render/text.py` | Paragraphs, runs, and hyperlinks. |
 | `layout/render/table.py` | Tables with or without borders, each cell's lines and shading, tables inside cells, and columns as a one-row table without borders. |
 | `layout/render/spacer.py` | Empty paragraphs that hold the space above a table, keep Word from joining two tables, and end a cell that ends with a table. |
-| `layout/render/graphics.py` | Pictures (inline, or floating at their PDF position) and standalone rules. |
+| `layout/render/graphics.py` | Pictures (inline, or floating at their PDF position), the image of a failed page, and standalone rules. |
 | `layout/render/rotated.py` | Rotated and vertical text, in a one-cell table with a text direction. |
 | `layout/render/oxml.py` | WordprocessingML that python-docx has no API for. |
 
@@ -141,9 +163,9 @@ named constants in `model.py`.
 **A new engine** (a different way to convert the whole PDF)
 1. Create `pdf2doc/engines/<name>_engine.py` with a class that has `name`,
    `description`, and `convert(job)`, taking a `ConversionJob` and returning
-   `PageCounts`: the pages converted and how many were read by OCR. If the
-   engine needs a new option, add a field to `ConversionJob` and a matching
-   argument to `api.convert`.
+   `PageCounts`: the pages converted, how many were read by OCR, and which
+   failed. If the engine needs a new option, add a field to `ConversionJob` and
+   a matching argument to `api.convert`.
 2. Register an instance in `pdf2doc/engines/__init__.py`.
 3. If it needs extra packages, add an optional extra to `pyproject.toml`,
    import them inside `convert`, and raise `ConversionError` with an install

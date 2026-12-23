@@ -116,10 +116,19 @@ def remove_cell_margins(table) -> None:
     table._tbl.tblPr.insert_element_before(margins, *_TBLPR_AFTER_CELL_MARGINS)
 
 
-def anchored(inline, x: float, y: float, gap_left: float, gap_right: float):
+def anchored(
+    inline,
+    x: float,
+    y: float,
+    gap_left: float = 0.0,
+    gap_right: float = 0.0,
+    wrap: bool = True,
+):
     """Turn inline (a picture's wp:inline) into a wp:anchor placed x, y points
     from the page's top-left corner, with text wrapping square around it and
-    kept gap_left and gap_right points away from its sides."""
+    kept gap_left and gap_right points away from its sides. Without wrap the
+    picture lies over the page and moves no text."""
+    wrapping = '<wp:wrapSquare wrapText="bothSides"/>' if wrap else "<wp:wrapNone/>"
     shape_id = inline.docPr.get("id")
     anchor = parse_xml(
         f'<wp:anchor {nsdecls("wp")} distT="0" distB="0" distL="{Pt(gap_left)}"'
@@ -129,7 +138,7 @@ def anchored(inline, x: float, y: float, gap_left: float, gap_right: float):
         f'<wp:positionH relativeFrom="page"><wp:posOffset>{Pt(x)}</wp:posOffset></wp:positionH>'
         f'<wp:positionV relativeFrom="page"><wp:posOffset>{Pt(y)}</wp:posOffset></wp:positionV>'
         '<wp:effectExtent l="0" t="0" r="0" b="0"/>'
-        '<wp:wrapSquare wrapText="bothSides"/>'
+        f"{wrapping}"
         "</wp:anchor>"
     )
     # wp:extent comes after the positions; docPr, the frame properties and the

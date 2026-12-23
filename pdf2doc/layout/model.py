@@ -176,15 +176,29 @@ class PageContent:
     rotated: list[RotatedLine] = field(default_factory=list)
     from_ocr: bool = False
     """Whether the text was read from the page's image by OCR."""
+    image: Picture | None = None
+    """The whole page as one picture, set instead of the rest when the page could
+    not be converted."""
+
+
+@dataclass(frozen=True)
+class PageFailure:
+    """Stands in for the content of a page that could not be extracted."""
+
+    reason: str
 
 
 @dataclass(frozen=True)
 class PageCounts:
-    """How many pages were converted, and where their text came from."""
+    """How many pages were converted, where their text came from, and which
+    pages could not be converted."""
 
     converted: int
+    """Pages converted, not counting the failed ones."""
     ocr: int = 0
     """How many of the converted pages were read by OCR."""
+    failed: tuple[int, ...] = ()
+    """0-based indexes of the pages that could not be converted, in order."""
 
 
 # Analysis
@@ -387,6 +401,9 @@ class PageLayout:
     height: float
     blocks: list[Block]
     break_before: bool = True
+    image: Picture | None = None
+    """The whole page as one picture, when it could not be converted; blocks is
+    then empty."""
 
 
 # Document
