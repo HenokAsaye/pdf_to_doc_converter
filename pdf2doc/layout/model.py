@@ -25,6 +25,8 @@ MAX_BORDER_SPACE = 31.0
 """Largest gap Word allows between a paragraph and its border."""
 RULE_LINE = 1.0
 """Line height of the empty paragraph that carries a standalone rule."""
+DEFAULT_EDGE_DISTANCE = 18.0
+"""Distance from the page's edge to a header or footer the PDF does not have."""
 
 
 # Extraction
@@ -56,6 +58,9 @@ class Span:
     rotation: int = 0
     """Text angle in degrees, counterclockwise: 0 is upright, 90 reads
     bottom-to-top, 270 reads top-to-bottom, 180 is upside down."""
+    is_page_number: bool = False
+    """Whether text is the page's number in a header or footer, which Word
+    fills in itself."""
 
     @property
     def center_x(self) -> float:
@@ -274,6 +279,7 @@ class Paragraph:
     is_bullet: bool
     alignment: str = "left"
     left_indent: float = 0.0
+    right_indent: float = 0.0
     first_line_indent: float = 0.0
     tab_stops: list[TabStop] = field(default_factory=list)
     line_pitch: float = 0.0
@@ -429,15 +435,47 @@ class Margins:
     right: float
     top: float
     bottom: float
+    header: float = DEFAULT_EDGE_DISTANCE
+    """Distance from the top of the page to the header."""
+    footer: float = DEFAULT_EDGE_DISTANCE
+    """Distance from the bottom of the page to the footer."""
+
+
+@dataclass
+class HeaderFooter:
+    """What a Word header or footer holds."""
+
+    blocks: list[Paragraph | RuleBlock] = field(default_factory=list)
+    pictures: list[Picture] = field(default_factory=list)
+    """Placed at their position on the page, without moving the text."""
+
+    def __bool__(self) -> bool:
+        return bool(self.blocks or self.pictures)
+
+
+@dataclass
+class PageFrame:
+    """The header and footer around the body of a page."""
+
+    header: HeaderFooter = field(default_factory=HeaderFooter)
+    footer: HeaderFooter = field(default_factory=HeaderFooter)
 
 
 @dataclass
 class Section:
-    """Consecutive pages of one size, which become one Word section with its
-    own page size and margins."""
+    """Consecutive pages of one size with the same header and footer, which
+    become one Word section with its own page size and margins."""
 
     pages: list[PageLayout]
     margins: Margins
+    frame: PageFrame = field(default_factory=PageFrame)
+    first_frame: PageFrame | None = None
+    """Header and footer of the first page, if it differs from the others."""
+    even_frame: PageFrame | None = None
+    """Header and footer of even-numbered pages, if they differ from odd ones;
+    frame then holds those of odd-numbered pages."""
+    first_number: int | None = None
+    """Number of the first page, if it does not follow the section before."""
 
 
 @dataclass(frozen=True)
