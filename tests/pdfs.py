@@ -45,6 +45,38 @@ def spaced_text(
     page.parent.update_stream(page.get_contents()[-1], content.encode())
 
 
+def place_image(
+    page: pymupdf.Page,
+    entries: str,
+    data: bytes,
+    matrix: tuple[float, ...],
+    mask: tuple[str, bytes] | None = None,
+    before: str = "",
+) -> None:
+    """Draw an image given as PDF dictionary entries and stream data, on a page
+    with no other images. matrix places it in PDF coordinates, which go up from
+    the bottom of the page. mask is the entries and data of the image that
+    entries refers to as MASK, and before is content to put ahead of the image."""
+    doc = page.parent
+    if mask is not None:
+        entries = entries.replace("MASK", f"{_add_image(doc, *mask)} 0 R")
+    image = _add_image(doc, entries, data)
+    page.insert_text((0, 0), " ")  # Gives the page a content stream of its own.
+    doc.xref_set_key(page.xref, "Resources", f"<</XObject <</Im {image} 0 R>>>>")
+    content = f"{before} q {' '.join(map(str, matrix))} cm /Im Do Q"
+    doc.update_stream(page.get_contents()[-1], content.encode())
+
+
+def _add_image(doc: pymupdf.Document, entries: str, data: bytes) -> int:
+    xref = doc.get_new_xref()
+    doc.update_object(xref, f"<</Type /XObject /Subtype /Image {entries}>>")
+    # PyMuPDF would replace the filter of data that is already compressed.
+    doc.update_stream(xref, data, compress="/Filter" not in entries)
+    if "/DCTDecode" in entries:
+        doc.xref_set_key(xref, "Filter", "/DCTDecode")
+    return xref
+
+
 def build_pdf(
     directory: Path,
     draw: Callable[[pymupdf.Page, int], None],
