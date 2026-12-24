@@ -234,6 +234,38 @@ def figure(directory: Path) -> str:
     return build_pdf(directory, draw, name="figure.pdf")
 
 
+CHART = pymupdf.Rect(130, 160, 400, 300)
+"""Plot area of the chart sample."""
+
+
+def _draw_chart(page: pymupdf.Page) -> None:
+    """A bar chart with axes, gridlines, and labels along both axes."""
+    for i, y in enumerate((CHART.y1, 260, 220, 180)):
+        page.draw_line((CHART.x0, y), (CHART.x1, y), width=0.4, color=(0.7,) * 3)
+        page.insert_text((CHART.x0 - 9, y + 3), str(i), fontsize=9)
+    page.draw_line(CHART.tl, CHART.bl)
+    page.draw_line(CHART.bl, CHART.br)
+    for i, height in enumerate((60, 110, 90, 130)):
+        x = CHART.x0 + 20 + i * 60
+        bar = pymupdf.Rect(x, CHART.y1 - height, x + 40, CHART.y1)
+        page.draw_rect(bar, color=None, fill=(0.2, 0.4, 0.8))
+        page.insert_text((x + 15, CHART.y1 + 12), f"Q{i + 1}", fontsize=9)
+
+
+def chart(directory: Path) -> str:
+    """A paragraph, a bar chart drawn as vector paths with its caption, and
+    another paragraph."""
+
+    def draw(page: pymupdf.Page, _: int) -> None:
+        for top in (90, 370):
+            for i, line in enumerate(wrap(LOREM, RIGHT - LEFT)):
+                page.insert_text((LEFT, top + i * 14), line, fontsize=11)
+        _draw_chart(page)
+        page.insert_text((LEFT, 340), "Figure 1: Revenue per quarter, in millions", fontsize=10)
+
+    return build_pdf(directory, draw, name="chart.pdf")
+
+
 def multipage(directory: Path) -> str:
     """A paragraph that runs over a full page onto the next, then a page that
     ends early, then a short final page."""
@@ -254,6 +286,7 @@ def multipage(directory: Path) -> str:
 SAMPLES: dict[str, Callable[[Path], str]] = {
     "article": article,
     "borderless": borderless,
+    "chart": chart,
     "columns": columns,
     "figure": figure,
     "multipage": multipage,

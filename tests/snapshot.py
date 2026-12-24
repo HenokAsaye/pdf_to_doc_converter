@@ -95,7 +95,9 @@ def _run(run: Run) -> str:
 def _picture(drawing) -> str:
     anchor = drawing.find(qn("wp:anchor"))
     if anchor is None:
-        return "[picture]"
+        extent = drawing.find(f"{qn('wp:inline')}/{qn('wp:extent')}")
+        width, height = (_pt(Emu(int(extent.get(side)))) for side in ("cx", "cy"))
+        return f"[picture {width}x{height}]"
     x, y = (
         _pt(Emu(int(anchor.find(f"{qn(f'wp:{axis}')}/{qn('wp:posOffset')}").text)))
         for axis in ("positionH", "positionV")

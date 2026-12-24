@@ -1,4 +1,5 @@
-"""Step 1: read positioned text, rules, links, images, and tables from a PDF page."""
+"""Step 1: read positioned text, rules, links, images, vector graphics,
+and tables from a PDF page."""
 
 from __future__ import annotations
 
@@ -6,6 +7,13 @@ import pymupdf
 
 from pdf2doc.layout.config import LayoutConfig
 from pdf2doc.layout.extract.drawings import apply_underlines, find_edges, find_fills, find_rules
+from pdf2doc.layout.extract.graphics import (
+    Artwork,
+    find_graphics,
+    is_chart_grid,
+    read_artwork,
+    render_graphic,
+)
 from pdf2doc.layout.extract.images import extract_picture, page_as_image
 from pdf2doc.layout.extract.metadata import read_info
 from pdf2doc.layout.extract.ocr import (
@@ -23,6 +31,7 @@ from pdf2doc.layout.extract.tables import (
     place_in_cells,
 )
 from pdf2doc.layout.extract.text import link_markers, read_text, uri_links
+from pdf2doc.layout.geometry import Box, Placed, box_of, contains, contains_center
 from pdf2doc.layout.model import PageContent, RotatedLine, Span, TableBox
 
 __all__ = ["OcrMode", "check_language", "extract_page", "page_as_image", "read_info"]
@@ -44,10 +53,17 @@ def extract_page(
     spans.extend(link_markers(spans, icons, links, config))
     pictures = [p for p in (extract_picture(page, b, config) for b in image_blocks) if p]
 
-    drawings = page.get_drawings()
+    paths = page.get_drawings(extended=True)
+    drawings = [path for path in paths if path["type"] not in ("clip", "group")]
     rules = apply_underlines(spans, find_rules(drawings, config))
     edges, fills = find_edges(drawings, config), find_fills(drawings, config)
+    page_box = tuple(page.rect)
+    texts = [box_of(text) for text in (*spans, *rotated)]
+    artwork = Artwork()
+    if not page.rotation:  # Images on rotated pages are not placed correctly yet (#55).
+        artwork = read_artwork(paths, page_box, [*texts, *map(box_of, pictures)], config)
     tables = find_tables(page, spans, edges, fills, config)
+    tables = [table for table in tables if not is_chart_grid(table, artwork, config)]
     if tables:
         spans = [s for s in spans if not any(contains_span(t, s) for t in tables)]
         rules = [r for r in rules if not any(contains_rule(t, r, config) for t in tables)]
@@ -68,6 +84,14 @@ def extract_page(
         rotated = [line for line in rotated if keep and _is_stamp(line, scan)]
         pictures = recognized.pictures
         rules, tables = [], []
+    else:
+        texts = [box_of(text) for text in (*spans, *rotated)]
+        graphics = find_graphics(artwork, texts, pictures, tables, page_box, config)
+        spans, rules, pictures, tables, rotated = (
+            [item for item in items if not _is_drawn(item, graphics)]
+            for items in (spans, rules, pictures, tables, rotated)
+        )
+        pictures += [render_graphic(page, region, config) for region in graphics]
 
     return PageContent(
         width=width,
@@ -84,6 +108,12 @@ def extract_page(
 def _is_stamp(text: Span | RotatedLine, scan: Scan) -> bool:
     x, y = (text.x0 + text.x1) / 2, (text.y0 + text.y1) / 2
     return any(x0 <= x <= x1 and y0 <= y <= y1 for x0, y0, x1, y1 in scan.stamps)
+
+
+def _is_drawn(item: Placed, graphics: list[Box]) -> bool:
+    """Whether the image of a graphic already shows item."""
+    within = contains if isinstance(item, TableBox) else contains_center
+    return any(within(region, box_of(item)) for region in graphics)
 
 
 def _text_chars(spans: list[Span], tables: list[TableBox]) -> int:

@@ -13,8 +13,8 @@ Instead of placing text in floating frames, pdf2doc rebuilds each page as
 normal Word paragraphs. It keeps alignment, indents, tab-aligned columns (such
 as dates on the right), real bullets, line spacing, rules under headings,
 links, tables with or without borders (with each cell's lines, shading, and
-any table inside it), and the PDF's page breaks, so the result looks like the
-PDF and is easy to edit.
+any table inside it), charts and diagrams (as images), and the PDF's page
+breaks, so the result looks like the PDF and is easy to edit.
 
 > **Status:** early development (0.x). The API may still change before 1.0.
 
@@ -324,6 +324,12 @@ The layout engine is new. It does not yet handle:
 - **Text boxes and pictures under text**: a picture with text beside it
   floats at its PDF position, and the text wraps around it. A picture with
   text across it, and text boxes, are placed inline, in reading order.
+- **Vector graphics**: charts, diagrams, logos, and shapes become images, with
+  the text in them and the labels along their sides, so that text cannot be
+  edited. Text on a plain background or in a box stays text without the box;
+  this includes diagrams made only of boxes and straight lines, without
+  arrowheads. Bullets and icons, shapes behind running text, shapes inside
+  table cells, and graphics on rotated pages are left out.
 - **Headers and footers**: repeated page headers and footers stay in the body
   text.
 - **Rotated or vertical text**: text turned 90 or 270 degrees (side labels,
