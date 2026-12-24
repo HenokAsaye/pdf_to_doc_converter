@@ -98,7 +98,7 @@ def find_fills(drawings: list[dict], config: LayoutConfig) -> list[Fill]:
             rect = item[1] if item[0] == "re" else None
             if rect is None or min(rect.width, rect.height) <= config.max_edge_thickness:
                 continue
-            fills.append(Fill(rect.x0, rect.y0, rect.x1, rect.y1, _hex(color)))
+            fills.append(Fill(rect.x0, rect.y0, rect.x1, rect.y1, hex_color(color)))
     return fills
 
 
@@ -126,10 +126,10 @@ def _hex_rgb(rgb: tuple[float, ...] | None) -> str | None:
     """Hex RGB of a line's color, or None for black (or no color)."""
     if not rgb or len(rgb) < 3:
         return None
-    color = _hex(rgb)
+    color = hex_color(rgb)
     return None if color == "000000" else color
 
 
-def _hex(rgb: tuple[float, ...]) -> str:
+def hex_color(rgb: tuple[float, ...]) -> str:
     r, g, b = (round(max(0.0, min(1.0, c)) * 255) for c in rgb[:3])
     return f"{r:02X}{g:02X}{b:02X}"
