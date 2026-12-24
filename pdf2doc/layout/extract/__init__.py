@@ -6,9 +6,9 @@ from __future__ import annotations
 import pymupdf
 
 from pdf2doc.layout.config import LayoutConfig
+from pdf2doc.layout.extract.diagnostics import silent_mupdf
 from pdf2doc.layout.extract.drawings import apply_underlines, find_edges, find_fills, find_rules
 from pdf2doc.layout.extract.graphics import (
-    Artwork,
     find_graphics,
     is_chart_grid,
     read_artwork,
@@ -25,6 +25,7 @@ from pdf2doc.layout.extract.ocr import (
     read_scan,
     recognize_page,
 )
+from pdf2doc.layout.extract.rotation import as_displayed
 from pdf2doc.layout.extract.scan import Scan, find_scan
 from pdf2doc.layout.extract.tables import (
     contains_rule,
@@ -33,6 +34,7 @@ from pdf2doc.layout.extract.tables import (
     place_in_cells,
 )
 from pdf2doc.layout.extract.text import (
+    Link,
     link_markers,
     read_text,
     text_blocks,
@@ -57,6 +59,13 @@ def extract_page(
     text runs sideways or upside down is turned upright.
     """
     links = uri_links(page)
+    with silent_mupdf(), as_displayed(page) as shown:
+        return _extract(shown, links, config, ocr)
+
+
+def _extract(
+    page: pymupdf.Page, links: list[Link], config: LayoutConfig, ocr: OcrMode
+) -> PageContent:
     paths = page.get_drawings(extended=True)
     drawings = [path for path in paths if path["type"] not in ("clip", "group")]
     edges, fills = find_edges(drawings, config), find_fills(drawings, config)
@@ -73,9 +82,7 @@ def extract_page(
     rules = apply_underlines(spans, rules)
     page_box = tuple(page.rect)
     texts = [box_of(text) for text in (*spans, *rotated)]
-    artwork = Artwork()
-    if not page.rotation:  # Images on rotated pages are not placed correctly yet (#55).
-        artwork = read_artwork(paths, page_box, [*texts, *map(box_of, pictures)], config)
+    artwork = read_artwork(paths, page_box, [*texts, *map(box_of, pictures)], config)
     # The edges of highlights look like table lines.
     table_paths = marks.without_highlights(drawings) if marks.highlights else None
     tables = find_tables(page, spans, edges, fills, config, table_paths)
