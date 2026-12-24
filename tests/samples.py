@@ -12,7 +12,17 @@ from pathlib import Path
 
 import pymupdf
 
-from tests.pdfs import LEFT, LOREM, RIGHT, build_pdf, spaced_text, text_width, wrap
+from tests.pdfs import (
+    LEFT,
+    LOREM,
+    PITCH,
+    RIGHT,
+    SIZE,
+    build_pdf,
+    spaced_text,
+    text_width,
+    wrap,
+)
 
 _SENTENCES = (
     "Designed and maintained services that process millions of documents every day.",
@@ -283,6 +293,27 @@ def multipage(directory: Path) -> str:
     return build_pdf(directory, draw, pages=3, name="multipage.pdf")
 
 
+def report(directory: Path) -> str:
+    """A title page, then full pages of one long paragraph between a running
+    title with a rule below it and a centred page number."""
+    lines = wrap(" ".join([LOREM] * 60), RIGHT - LEFT)
+    per_page = 46
+
+    def draw(page: pymupdf.Page, index: int) -> None:
+        if index == 0:
+            page.insert_text((LEFT, 300), "Annual Report", fontname="hebo", fontsize=28)
+            return
+        page.insert_text((LEFT, 48), "Annual Report", fontsize=9)
+        page.insert_text((RIGHT - text_width("Acme Corp", size=9), 48), "Acme Corp", fontsize=9)
+        page.draw_line((LEFT, 54), (RIGHT, 54), width=0.5)
+        for i, line in enumerate(lines[(index - 1) * per_page : index * per_page]):
+            page.insert_text((LEFT, 90 + i * PITCH), line, fontsize=SIZE)
+        number = f"Page {index} of 3"
+        page.insert_text((306 - text_width(number, size=9) / 2, 756), number, fontsize=9)
+
+    return build_pdf(directory, draw, pages=4, name="report.pdf")
+
+
 def text_styles(directory: Path) -> str:
     """Struck-through, highlighted, and shaded words, subscripts and
     superscripts, and text with wide and narrow character spacing."""
@@ -321,6 +352,7 @@ SAMPLES: dict[str, Callable[[Path], str]] = {
     "columns": columns,
     "figure": figure,
     "multipage": multipage,
+    "report": report,
     "resume": resume,
     "rotated": rotated,
     "styled_table": styled_table,
