@@ -89,12 +89,14 @@ def test_text_in_a_box_stays_text(tmp_path):
     assert _text(content) == LOREM
 
 
-def test_rotated_page_is_left_as_it_was(tmp_path):
+def test_chart_on_a_rotated_page_is_kept_as_displayed(tmp_path):
     def draw(page, _):
         _draw_gridded_line_chart(page)
         page.set_rotation(90)
 
     content = _extract(build_pdf(tmp_path, draw))
-    assert content.pictures == []
-    assert len(content.tables) == 1
-    assert _text(content) == "peak"
+    assert content.tables == []
+    (picture,) = content.pictures
+    # A quarter turn clockwise puts the chart's bottom edge on the left.
+    box = (picture.x0, picture.y0, picture.x1, picture.y1)
+    assert box == pytest.approx((592, 100, 692, 300), abs=1)

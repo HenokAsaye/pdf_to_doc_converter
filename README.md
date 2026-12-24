@@ -329,8 +329,12 @@ The layout engine is new. It does not yet handle:
   the text in them and the labels along their sides, so that text cannot be
   edited. Text on a plain background or in a box stays text without the box;
   this includes diagrams made only of boxes and straight lines, without
-  arrowheads. Bullets and icons, shapes behind running text, shapes inside
-  table cells, and graphics on rotated pages are left out.
+  arrowheads. Bullets and icons, shapes behind running text, and shapes inside
+  table cells are left out.
+- **Images**: an image that Word would show differently (turned, flipped,
+  see-through, or not in plain RGB or gray) is redrawn, and one over 36
+  megapixels is scaled down. An image the PDF shows only part of, through a
+  clipping path, is kept whole.
 - **Highlighting**: Word's highlighter has 15 colors, so text on any other color
   is shaded instead, which looks the same but is removed under Shading rather
   than Text Highlight Color.

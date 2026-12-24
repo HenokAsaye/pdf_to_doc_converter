@@ -85,6 +85,14 @@ include breaking changes.
   upright.
 
 ### Fixed
+- Images look as they do in the PDF. Turned and flipped images keep their
+  orientation, transparent ones stay see-through, and CMYK, spot, and other
+  colors become the right RGB. Images over 36 megapixels are scaled down, and an
+  image that hangs over the page's edge is cut off there instead of squeezed.
+- Pages with a `/Rotate` setting convert as they are displayed: their text,
+  links, tables, images, and graphics come out as on a page without it.
+- MuPDF's own error messages, such as for images it cannot decode, are no longer
+  printed by `convert()` or by worker processes.
 - A page with both a web link and rotated text is converted, instead of being
   kept as an image because reading its text failed.
 - Superscripts keep their size. Word shrinks them itself, so they came out about

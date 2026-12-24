@@ -23,7 +23,7 @@ Link = tuple[pymupdf.Rect, str]
 
 
 def uri_links(page: pymupdf.Page) -> list[Link]:
-    """The page's web links, as (area, url)."""
+    """The page's web links, as (area, url), where they are on the displayed page."""
     return [
         (pymupdf.Rect(link["from"]), link["uri"])
         for link in page.get_links()
@@ -33,8 +33,14 @@ def uri_links(page: pymupdf.Page) -> list[Link]:
 
 def text_blocks(page: pymupdf.Page) -> list[dict]:
     """The page's text and image blocks as PyMuPDF extracts them, with the box
-    of every character."""
-    return page.get_text("rawdict", flags=_TEXT_FLAGS)["blocks"]
+    of every character. An image block's "source" is the image as MuPDF draws it."""
+    textpage = page.get_textpage(flags=_TEXT_FLAGS)
+    blocks = page.get_text("rawdict", flags=_TEXT_FLAGS, textpage=textpage)["blocks"]
+    sources = list(textpage.this)
+    for block in blocks:
+        if block["type"] == 1:
+            block["source"] = sources[block["number"]].i_image()
+    return blocks
 
 
 def upright_spans(blocks: list[dict]) -> list[dict]:

@@ -110,7 +110,10 @@ For a fault in one page, raise any other exception.
 | `layout/extract/marks.py` | Strike-through and highlighting, told apart from rules, cell shading, and boxes by ending where the text does. |
 | `layout/extract/drawings.py` | Horizontal rules, underlines, the strokes that outline tables (with the line each draws), and the filled rectangles that shade cells. |
 | `layout/extract/tables.py` | Tables drawn with lines: grid, merged cells, the text in each cell, the line along each side, shading, and tables inside cells. |
-| `layout/extract/images.py` | Raster images, and the image of a whole page that stands in for one that failed. |
+| `layout/extract/rotation.py` | Turns pages with a `/Rotate` setting to how they are displayed, so no other module has to handle page rotation. |
+| `layout/extract/diagnostics.py` | Keeps MuPDF from printing its own errors. |
+| `layout/extract/images.py` | Raster images, embedded as stored when Word shows those bytes as the PDF does, and the image of a whole page that stands in for one that failed. |
+| `layout/extract/redraw.py` | Draws one image by itself, for those Word would show differently: turned, flipped, transparent, in other color spaces, or very large. |
 | `layout/extract/graphics.py` | Charts, diagrams, logos, and shapes drawn as vector paths: groups the drawings that are not rules, table lines, or boxes behind text into regions, and renders each as an image. |
 | `layout/extract/scan.py` | Decides whether a page is a scan, from the images that cover it (one, or touching strips) and the text drawn on it; finds the stamps in its margins. |
 | `layout/extract/ocr.py` | Optional Tesseract OCR turns a scanned page upright and reads it as positioned text spans at shared sizes, with spacing that matches the scan's widths. It can also reuse an embedded OCR text layer, grouping it by line and retaining the raster when that text is sparse. |

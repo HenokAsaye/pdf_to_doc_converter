@@ -31,8 +31,18 @@ class LayoutConfig:
     min_image_side: float = 4.0
     """Images smaller than this on either side are ignored."""
     image_dpi: int = 150
-    """Resolution for rendering vector graphics, images in formats Word cannot
-    embed, and the image that stands in for a page that could not be converted."""
+    """Resolution for rendering vector graphics, stencil images, and the image that
+    stands in for a page that could not be converted. Images set at an angle get
+    at least this resolution."""
+    image_max_pixels: int = 36_000_000
+    """Largest image kept at its own resolution, enough for a page scanned at 600
+    dpi; larger ones are scaled down to it."""
+    image_max_shift: float = 1.0
+    """An image whose edges are all within this many points of an upright one is
+    upright."""
+    image_color_tolerance: int = 8
+    """Color values, out of 255, that an image may be off by when Word shows it
+    without its color profile."""
     page_image_max_pixels: int = 25_000_000
     """Largest image that stands in for a page; very large pages get a lower
     resolution so they fit."""
