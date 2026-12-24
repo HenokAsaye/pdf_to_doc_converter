@@ -1,5 +1,5 @@
 """Step 2: rebuild paragraphs, tables, rules, and pictures from extracted page
-content, and decide how pages flow into each other."""
+content, find headers and footers, and decide how pages flow into each other."""
 
 from __future__ import annotations
 
@@ -12,6 +12,15 @@ from pdf2doc.layout.analyze.pagination import Extent, bottom_margin, page_extent
 from pdf2doc.layout.analyze.paragraphs import build_paragraphs
 from pdf2doc.layout.analyze.rows import build_rows
 from pdf2doc.layout.analyze.rules import attach_rules
+from pdf2doc.layout.analyze.running import (
+    Running,
+    find_running,
+    header_footer,
+    page_edges,
+    widen_to_running,
+    without_running,
+)
+from pdf2doc.layout.analyze.sections import SectionPlan, plan_sections
 from pdf2doc.layout.analyze.spacing import assign_spacing
 from pdf2doc.layout.analyze.tables import table_block
 from pdf2doc.layout.config import LayoutConfig
@@ -30,11 +39,19 @@ from pdf2doc.layout.model import (
 
 __all__ = [
     "Extent",
+    "Running",
+    "SectionPlan",
     "assign_spacing",
     "bottom_margin",
+    "find_running",
+    "header_footer",
     "layout_page",
+    "page_edges",
     "page_extent",
     "paginate",
+    "plan_sections",
+    "widen_to_running",
+    "without_running",
 ]
 
 

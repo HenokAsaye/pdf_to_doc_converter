@@ -19,6 +19,7 @@ from pdf2doc.layout.render.oxml import (
     character_spacing,
     disable_contextual_spacing,
     half_point,
+    page_number_field,
     text_shading,
 )
 
@@ -68,10 +69,11 @@ class _Style:
     superscript: bool
     subscript: bool
     spacing: float
+    is_page_number: bool
 
 
 def render_paragraph(container, block: Paragraph, body: BodyFont, config: LayoutConfig) -> None:
-    """Add block to container (the document or a table cell)."""
+    """Add block to container (the document, a table cell, a header, or a footer)."""
     paragraph = container.add_paragraph(style="List Bullet" if block.is_bullet else None)
     fmt = paragraph.paragraph_format
     fmt.space_before = Pt(block.space_before)
@@ -81,6 +83,8 @@ def render_paragraph(container, block: Paragraph, body: BodyFont, config: Layout
     fmt.widow_control = False
     if block.is_bullet or block.left_indent:
         fmt.left_indent = Pt(block.left_indent)
+    if block.right_indent:
+        fmt.right_indent = Pt(block.right_indent)
     if block.is_bullet or block.first_line_indent:
         fmt.first_line_indent = Pt(block.first_line_indent)
     if block.alignment != "left":
@@ -186,6 +190,7 @@ def _separator_style(previous: Span, span: Span, family: str) -> _Style:
         _style(previous, family),
         strike=previous.strike and span.strike,
         highlight=previous.highlight if previous.highlight == span.highlight else None,
+        is_page_number=False,
     )
 
 
@@ -203,6 +208,7 @@ def _style(span: Span, family: str) -> _Style:
         superscript=span.superscript,
         subscript=span.subscript,
         spacing=round(span.spacing * 20) / 20,
+        is_page_number=span.is_page_number,
     )
 
 
@@ -236,6 +242,8 @@ def _add_run(paragraph, text: str, style: _Style, body: BodyFont, hyperlink) -> 
         font.subscript = True
     if style.spacing:
         character_spacing(run, style.spacing)
+    if style.is_page_number:
+        page_number_field(run)
     if hyperlink is not None:
         hyperlink.append(run._r)
 

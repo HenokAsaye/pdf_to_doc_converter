@@ -11,16 +11,26 @@ import pymupdf
 
 from pdf2doc.errors import ConversionError, PageErrors, describe, page_failed
 from pdf2doc.layout.analyze import (
+    Extent,
+    Running,
+    SectionPlan,
     assign_spacing,
     bottom_margin,
+    find_running,
+    header_footer,
     layout_page,
+    page_edges,
     page_extent,
     paginate,
+    plan_sections,
+    widen_to_running,
+    without_running,
 )
 from pdf2doc.layout.analyze.pagination import DEFAULT_MARGIN
 from pdf2doc.layout.config import DEFAULT_CONFIG, LayoutConfig
 from pdf2doc.layout.extract import OcrMode, page_as_image, read_info
 from pdf2doc.layout.model import (
+    DEFAULT_EDGE_DISTANCE,
     BodyFont,
     DocumentInfo,
     DocumentSetup,
@@ -28,6 +38,8 @@ from pdf2doc.layout.model import (
     PageContent,
     PageCounts,
     PageFailure,
+    PageFrame,
+    PageLayout,
     Section,
     Span,
 )
@@ -109,20 +121,21 @@ def _write(
 ) -> None:
     """Lay the pages out and write them to output, or raise PageErrors and write
     nothing."""
-    sections = _layout(contents, config)
-    setup = DocumentSetup(
-        body=_body_font(contents), font_classes=_font_classes(contents), info=info
-    )
+    body = _body_font(contents)
+    sections = _layout(contents, body.size, config)
+    setup = DocumentSetup(body=body, font_classes=_font_classes(contents), info=info)
     render(sections, setup, output, config)
 
 
-def _layout(contents: list[PageContent], config: LayoutConfig) -> list[Section]:
+def _layout(contents: list[PageContent], body_size: float, config: LayoutConfig) -> list[Section]:
     sections: list[Section] = []
     errors: dict[int, Exception] = {}
     start = 0
+    number = 1
     for run in _same_size_runs(contents):
         try:
-            sections.append(_layout_section(run, config))
+            found, number = _layout_run(run, body_size, number, config)
+            sections += found
         except PageErrors as exc:
             errors.update({start + position: error for position, error in exc.errors.items()})
         start += len(run)
@@ -131,11 +144,12 @@ def _layout(contents: list[PageContent], config: LayoutConfig) -> list[Section]:
     return sections
 
 
-def _each_page(step: Callable[[_In], _Out], pages: list[_In]) -> list[_Out]:
-    """Run step on every page, then raise PageErrors if it failed on any."""
+def _each_page(step: Callable[[_In], _Out], pages: list[_In], start: int = 0) -> list[_Out]:
+    """Run step on every page, then raise PageErrors if it failed on any. start
+    is the position of the first page."""
     results: list[_Out] = []
     errors: dict[int, Exception] = {}
-    for position, page in enumerate(pages):
+    for position, page in enumerate(pages, start):
         try:
             results.append(step(page))
         except Exception as exc:
@@ -156,22 +170,100 @@ def _same_size_runs(contents: list[PageContent]) -> list[list[PageContent]]:
     return runs
 
 
-def _layout_section(contents: list[PageContent], config: LayoutConfig) -> Section:
+def _layout_run(
+    contents: list[PageContent], body_size: float, number: int, config: LayoutConfig
+) -> tuple[list[Section], int]:
     """Lay out consecutive pages of one size, with margins taken from where
-    their content sits."""
-    extents = _each_page(page_extent, contents)
+    their content sits, as one section or more if their headers and footers
+    change. number is the page number the first page gets if the PDF shows none;
+    return it for the page after the last, too."""
+    edges = _each_page(lambda content: page_edges(content, config), contents)
+    running = find_running(edges, body_size, config)
+    bodies = [without_running(*page) for page in zip(contents, running, strict=True)]
+    extents = _each_page(page_extent, bodies)
     found = [extent for extent in extents if extent is not None]
     left = max(0.0, min((e.left for e in found), default=DEFAULT_MARGIN))
     right_gap = max(0.0, min((e.right_gap for e in found), default=DEFAULT_MARGIN))
+    left, right_gap = widen_to_running(left, right_gap, contents[0].width, running, config)
+    pages = _each_page(lambda c: layout_page(c, left, c.width - right_gap, config), bodies)
 
-    pages = _each_page(lambda c: layout_page(c, left, c.width - right_gap, config), contents)
+    sections = []
+    for plan in plan_sections(running, extents, config):
+        offset = plan.number_offset
+        printed = number if offset is None else plan.start + offset
+        section = _layout_section(plan, pages, extents, left, right_gap, printed, config)
+        section.first_number = printed if printed != number else None
+        sections.append(section)
+        number = printed + len(section.pages)
+    return sections, number
+
+
+def _layout_section(
+    plan: SectionPlan,
+    all_pages: list[PageLayout],
+    all_extents: list[Extent | None],
+    left: float,
+    right_gap: float,
+    number: int,
+    config: LayoutConfig,
+) -> Section:
+    """Place the pages of plan between their header and footer, and decide how
+    they flow into each other. number is the first page's number."""
+    pages = all_pages[plan.start : plan.stop]
+    extents = all_extents[plan.start : plan.stop]
+    width, height = pages[0].width, pages[0].height
+    frames = [_frame(running, left, width - right_gap, config) for running in plan.frames]
+    header, header_end = _place_headers(frames)
+    footer, footer_top = _place_footers(frames, height)
+
     first_tops = [page.blocks[0].top for page in pages if page.blocks]
-    top = max(0.0, min(first_tops)) if first_tops else DEFAULT_MARGIN
-    _each_page(lambda page: assign_spacing(page.blocks, top), pages)
-
-    bottom = bottom_margin(extents, config)
+    top = max(header_end, min(first_tops)) if first_tops else max(header_end, DEFAULT_MARGIN)
+    _each_page(lambda page: assign_spacing(page.blocks, top), pages, plan.start)
+    bottom = bottom_margin(extents, config, footer_top)
     paginate(pages, extents, bottom, right_gap, config)
-    return Section(pages=pages, margins=Margins(left, right_gap, top, bottom))
+
+    first_frame = None if plan.first is None else frames.pop(0)
+    if len(frames) == 2 and (number + (first_frame is not None)) % 2 == 0:
+        frames.reverse()
+    return Section(
+        pages=pages,
+        margins=Margins(
+            left, max(0.0, right_gap - config.right_margin_slack), top, bottom, header, footer
+        ),
+        frame=frames[0],
+        first_frame=first_frame,
+        even_frame=frames[1] if len(frames) == 2 else None,
+    )
+
+
+def _frame(running: Running, left: float, right: float, config: LayoutConfig) -> PageFrame:
+    return PageFrame(
+        header=header_footer(running.header, left, right, config),
+        footer=header_footer(running.footer, left, right, config),
+    )
+
+
+def _place_headers(frames: list[PageFrame]) -> tuple[float, float]:
+    """Space the headers' lines from where the highest one starts. Return that
+    distance from the top of the page, and the one where the lowest ends."""
+    headers = [frame.header.blocks for frame in frames if frame.header.blocks]
+    if not headers:
+        return DEFAULT_EDGE_DISTANCE, 0.0
+    top = max(0.0, min(blocks[0].top for blocks in headers))
+    return top, max(assign_spacing(blocks, top) for blocks in headers)
+
+
+def _place_footers(frames: list[PageFrame], height: float) -> tuple[float, float]:
+    """Space the footers' lines. Return how far from the bottom of the page the
+    lowest footer ends, where Word aligns them all, and how far up from it the
+    tallest reaches."""
+    footers = [frame.footer.blocks for frame in frames if frame.footer.blocks]
+    if not footers:
+        return DEFAULT_EDGE_DISTANCE, 0.0
+    ends = [assign_spacing(blocks, blocks[0].top) for blocks in footers]
+    distance = max(0.0, height - max(ends))
+    tallest = max(end - blocks[0].top for blocks, end in zip(footers, ends, strict=True))
+    return distance, distance + tallest
 
 
 def _all_spans(content: PageContent) -> Iterator[Span]:

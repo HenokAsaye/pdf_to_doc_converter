@@ -59,3 +59,16 @@ def test_full_page_flows_on_and_rejoins_a_split_paragraph():
     assert not pages[1].break_before
     assert pages[1].blocks == []
     assert len(pages[0].blocks[0].rows) == 2
+
+
+def test_bottom_margin_follows_a_footer_that_sits_high_on_the_page():
+    extents = [Extent(72, 72, 120), Extent(72, 72, 600)]
+    slack = DEFAULT_CONFIG.bottom_margin_slack
+
+    assert bottom_margin(extents, DEFAULT_CONFIG, footer_top=100) == 120 - slack
+    assert bottom_margin(extents, DEFAULT_CONFIG, footer_top=60) == 60 + 36
+
+
+def test_bottom_margin_leaves_room_for_the_footer():
+    assert bottom_margin([Extent(72, 72, 50)], DEFAULT_CONFIG, footer_top=50) == 50
+    assert bottom_margin([None], DEFAULT_CONFIG, footer_top=90) == 90

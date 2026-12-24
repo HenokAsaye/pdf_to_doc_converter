@@ -32,6 +32,7 @@ from pdf2doc.layout.model import (
     TableBlock,
 )
 from pdf2doc.layout.render.graphics import render_page_image, render_picture, render_rule
+from pdf2doc.layout.render.headers import HeaderWriter
 from pdf2doc.layout.render.oxml import half_point
 from pdf2doc.layout.render.rotated import render_rotated
 from pdf2doc.layout.render.table import render_columns, render_table
@@ -56,10 +57,16 @@ def render(
 
     errors: dict[int, Exception] = {}
     position = 0
+    headers = HeaderWriter(document, sections, setup.body, config)
     for index, section in enumerate(sections):
-        word_section = (
-            document.sections[0] if index == 0 else document.add_section(WD_SECTION.NEW_PAGE)
-        )
+        word_section = document.sections[0] if index == 0 else _add_section(document)
+        try:
+            headers.write(word_section, section)
+        except Exception as exc:
+            # Whatever Word cannot show is on all these pages.
+            errors.update(
+                {position + n: exc for n, page in enumerate(section.pages) if page.blocks}
+            )
         for number, page in enumerate(section.pages):
             if number == 0:
                 _set_geometry(word_section, (page.width, page.height), section.margins)
@@ -78,6 +85,19 @@ def render(
     _save(document, output)
 
 
+def _add_section(document):
+    """Start a new section on the next page. python-docx ends the section before
+    with an empty paragraph, which would spill onto a page of its own after a
+    full one, so the last paragraph of its text ends it instead if it can."""
+    section = document.add_section(WD_SECTION.NEW_PAGE)
+    end = document.element.body[-2]
+    last = end.getprevious()
+    if last is not None and last.tag == qn("w:p") and not last.xpath("w:pPr/w:sectPr"):
+        last.set_sectPr(end.pPr.find(qn("w:sectPr")))
+        end.getparent().remove(end)
+    return section
+
+
 def _render_page(
     document,
     page: PageLayout,
@@ -91,8 +111,8 @@ def _render_page(
         return
     if break_before and page.blocks:
         page.blocks[0].page_break_before = True
-    elif break_before:
-        document.add_paragraph().paragraph_format.page_break_before = True
+    elif not page.blocks and page.break_before:  # a blank page
+        document.add_paragraph().paragraph_format.page_break_before = break_before or None
     for block in page.blocks:
         _render_block(document, block, body, margins, config)
 
@@ -181,8 +201,8 @@ def _set_geometry(section, size: tuple[float, float], margins: Margins) -> None:
     section.right_margin = Pt(margins.right)
     section.top_margin = Pt(margins.top)
     section.bottom_margin = Pt(margins.bottom)
-    section.header_distance = Pt(min(margins.top, 18.0))
-    section.footer_distance = Pt(min(margins.bottom, 18.0))
+    section.header_distance = Pt(min(margins.top, margins.header))
+    section.footer_distance = Pt(min(margins.bottom, margins.footer))
 
 
 def _save(document, output: str | BinaryIO) -> None:

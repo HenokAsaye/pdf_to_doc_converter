@@ -8,6 +8,11 @@ include breaking changes.
 ## [Unreleased]
 
 ### Added
+- Running titles and page numbers become real Word headers and footers, along
+  with the rules and logos beside them, instead of interrupting the text on
+  every page. The page number is a field that Word keeps up to date. A first page
+  that differs, odd and even pages, and titles that change from chapter to
+  chapter are kept, with a new Word section only where Word needs one.
 - More text styles are kept: strike-through, from lines drawn through text;
   highlighting, from filled boxes behind it, including highlight and strike-out
   annotations; subscripts; and character spacing. Spaced-out titles are words
@@ -85,6 +90,10 @@ include breaking changes.
   upright.
 
 ### Fixed
+- A line as long as the text is wide no longer wraps early because of rounding,
+  which could push the end of every page onto an extra one.
+- Where the page size changes, the empty paragraph before the change is gone. After
+  a full page it could become a blank page.
 - Images look as they do in the PDF. Turned and flipped images keep their
   orientation, transparent ones stay see-through, and CMYK, spot, and other
   colors become the right RGB. Images over 36 megapixels are scaled down, and an

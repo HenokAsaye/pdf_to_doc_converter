@@ -198,13 +198,41 @@ class LayoutConfig:
     """Points added to the right of each column of a table without borders, so
     rounding in Word cannot wrap its widest line."""
 
+    # Headers and footers
+    running_zone: float = 0.15
+    """Headers and footers lie entirely within this fraction of the page's height
+    from its top or bottom edge."""
+    running_min_pages: int = 3
+    """Pages that must repeat a line for it to be a header or footer. In a
+    document of two pages, both must."""
+    running_max_step: int = 4
+    """Pages that repeat a header are at most this many pages apart. Two-sided
+    documents repeat one on every other page and may skip a chapter's first."""
+    running_tolerance: float = 3.0
+    """Points a header or footer may move from page to page."""
+    running_gap: float = 1.0
+    """Smallest space between a header or footer and the body, as a multiple of the
+    body's font size. Less than that is line spacing, as below the column titles
+    of a table that goes on over several pages."""
+    max_page_number_size: float = 1.2
+    """Largest font size of a line with a page number, as a multiple of the body's.
+    Larger text that counts up with the pages is a heading, such as "Chapter 3"."""
+    alternating_min_pages: int = 4
+    """Pages in a row whose headers must alternate before odd and even pages get
+    headers of their own."""
+
     # Pagination
     max_bottom_margin: float = 72.0
-    """Largest bottom margin taken from the PDF."""
+    """Largest bottom margin taken from the PDF on pages without a footer."""
+    max_footer_gap: float = 36.0
+    """Largest space between the body and the footer taken from the PDF."""
     bottom_margin_slack: float = 1.5
     """Points taken off the measured bottom margin so that rounding in Word's
     line layout cannot push a page's last line onto the next page. Smaller
     than any line, so no extra line can fit."""
+    right_margin_slack: float = 0.25
+    """Points taken off the measured right margin so that rounding in Word cannot
+    wrap the longest line, which ends exactly there."""
 
     # OCR
     ocr_language: str = "eng"

@@ -67,13 +67,27 @@ PDF page ──extract──► PageContent ──analyze──► PageLayout �
 
 1. **extract** each page to a `PageContent`, in this process or, when
    `workers > 1`, across that many worker processes (`layout/parallel.py`);
-2. group consecutive pages of the same size into a `Section`, and find each
-   section's margins from where content sits on its pages;
+2. take consecutive pages of the same size together, find the header and footer
+   they repeat, and find the margins from where the rest of the content sits;
 3. **analyze** each page into a `PageLayout` of blocks and assign vertical
-   spacing;
+   spacing, and divide the pages into `Section`s that share their headers and
+   footers;
 4. **paginate**: decide where Word needs a hard page break and rejoin
    paragraphs the PDF split across pages;
 5. **render** all sections into one `.docx`, one Word section each.
+
+### Headers and footers
+
+`analyze/running.py` reads each page inward from its top and bottom edges and
+stops at the first thing that other pages do not repeat at the same place. A line
+is compared as it is, and once more for each number in it with that number taken
+for the page number; the reading that most pages share wins. Whatever is found is
+left out of a copy of the `PageContent`, so the steps after it see only the body.
+
+Word sets headers per section: one for all pages, plus one each for the first
+page and for even pages. `analyze/sections.py` makes each section as long as that
+allows. The renderer leaves a header linked to the section before when it is the
+same, and restarts the page numbers only where the PDF does.
 
 ### Pages that fail
 
@@ -129,7 +143,10 @@ For a fault in one page, raise any other exception.
 | `layout/analyze/tables.py` | Paragraphs and tables inside each table cell. |
 | `layout/analyze/spacing.py` | Space-before for each block, so it lands at its PDF position. |
 | `layout/analyze/pagination.py` | Page extents, bottom margin, hard breaks, joining split paragraphs. |
+| `layout/analyze/running.py` | Headers and footers: what pages repeat near their edges, and which number is the page number. |
+| `layout/analyze/sections.py` | Pages → sections that share their headers and footers. |
 | `layout/render/document.py` | Document defaults, fonts, page geometry, properties, reproducible save. |
+| `layout/render/headers.py` | Word headers and footers, linked to the section before when they are the same. |
 | `layout/render/text.py` | Paragraphs, runs, and hyperlinks. |
 | `layout/render/table.py` | Tables with or without borders, each cell's lines and shading, tables inside cells, and columns as a one-row table without borders. |
 | `layout/render/spacer.py` | Empty paragraphs that hold the space above a table, keep Word from joining two tables, and end a cell that ends with a table. |
