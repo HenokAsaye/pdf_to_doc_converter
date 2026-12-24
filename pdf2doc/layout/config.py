@@ -31,11 +31,31 @@ class LayoutConfig:
     min_image_side: float = 4.0
     """Images smaller than this on either side are ignored."""
     image_dpi: int = 150
-    """Resolution for re-rendering images in formats Word cannot embed, and for
-    the image that stands in for a page that could not be converted."""
+    """Resolution for rendering vector graphics, images in formats Word cannot
+    embed, and the image that stands in for a page that could not be converted."""
     page_image_max_pixels: int = 25_000_000
     """Largest image that stands in for a page; very large pages get a lower
     resolution so they fit."""
+    min_graphic_side: float = 12.0
+    """Vector graphics smaller than this on either side, such as bullets and
+    icons, are ignored."""
+    graphic_gap: float = 12.0
+    """Shapes at most this far apart belong to the same vector graphic."""
+    graphic_max_page_cover: float = 0.8
+    """A drawing that covers at least this share of the page is its background,
+    not a graphic."""
+    graphic_max_text_cover: float = 0.3
+    """Drawings with text over more than this share of their area decorate the
+    text, which is kept instead of an image of both."""
+    graphic_label_gap: float = 5.0
+    """Text at most this far from a vector graphic can be a label of it,
+    such as those along a chart's axes."""
+    graphic_max_label: float = 0.5
+    """Longest label, as a share of the graphic's width and height. Longer text
+    beside a graphic is a caption or a paragraph."""
+    graphic_max_filled_cells: float = 0.7
+    """Lines that shapes reach across are a chart's grid rather than a table
+    only when at most this share of the cells hold text."""
 
     # Lines and segments
     row_baseline_tolerance: float = 0.4
