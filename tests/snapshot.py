@@ -80,9 +80,15 @@ def _run(run: Run) -> str:
         return _picture(drawing)
     font = run.font
     attributes = [repr(run.text)]
-    for name in ("bold", "italic", "underline", "superscript"):
+    for name in ("bold", "italic", "underline", "strike", "superscript", "subscript"):
         if getattr(font, name):
             attributes.append(name)
+    if font.highlight_color:
+        attributes.append(f"highlight={font.highlight_color.name.lower()}")
+    for shading in run._r.xpath("w:rPr/w:shd"):
+        attributes.append(f"shade={shading.get(qn('w:fill'))}")
+    for spacing in run._r.xpath("w:rPr/w:spacing"):
+        attributes.append(f"spacing={int(spacing.get(qn('w:val'))) / 20:g}")
     if font.name:
         attributes.append(f"font={font.name}")
     if font.size:
