@@ -70,6 +70,14 @@ class Rule:
     thickness: float
     color: str | None
 
+    @property
+    def y0(self) -> float:
+        return self.y
+
+    @property
+    def y1(self) -> float:
+        return self.y
+
 
 @dataclass
 class Picture:
