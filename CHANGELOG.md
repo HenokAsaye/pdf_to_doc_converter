@@ -8,6 +8,10 @@ include breaking changes.
 ## [Unreleased]
 
 ### Added
+- More text styles are kept: strike-through, from lines drawn through text;
+  highlighting, from filled boxes behind it, including highlight and strike-out
+  annotations; subscripts; and character spacing. Spaced-out titles are words
+  again ("SPACED OUT", not "S P A C E D O U T").
 - A page that cannot be converted no longer stops the whole PDF. The other pages
   are converted, and the failed one is kept as an image of the page, or left
   blank if it cannot be drawn. A warning gives its number and the reason, and
@@ -81,6 +85,10 @@ include breaking changes.
   upright.
 
 ### Fixed
+- A page with both a web link and rotated text is converted, instead of being
+  kept as an image because reading its text failed.
+- Superscripts keep their size. Word shrinks them itself, so they came out about
+  a third too small.
 - Text in a table cell whose outer side the PDF leaves undrawn is no longer
   lost. With PyMuPDF 1.x (as on Python 3.10) such cells were left out of the
   table, and their text dropped.
