@@ -323,8 +323,7 @@ def recognize_page(
         and not any(_overlaps(box, other) for other in kept_boxes)
     ]
     crops = [_crop(image, box, scale, config) for box in photos]
-    moved = bool(turn or page.rotation)
-    stamps = [] if moved else [*scan.stamps]
+    stamps = [] if turn else [*scan.stamps]
     spans = _spans(result.lines, kept_boxes + photos + stamps, scale, config)
     return RecognizedPage(
         image.width * scale,
@@ -332,7 +331,7 @@ def recognize_page(
         spans,
         kept + crops,
         from_ocr=True,
-        has_stamps=moved,
+        has_stamps=bool(turn),
     )
 
 
