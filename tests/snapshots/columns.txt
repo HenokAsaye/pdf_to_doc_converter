@@ -1,5 +1,5 @@
 properties title='' author=''
-section 612x792 margins L72 R74.7 T74.2 B72
+section 612x792 margins L72 R74.4 T74.2 B72
 body font Arial 10
 
 P align=center line=19.2
