@@ -7,10 +7,8 @@ import pymupdf
 
 from pdf2doc.layout.config import LayoutConfig
 from pdf2doc.layout.extract.drawings import Edge, Fill
-from pdf2doc.layout.geometry import overlap
+from pdf2doc.layout.geometry import Box, overlap
 from pdf2doc.layout.model import Border, RotatedLine, Rule, Span, TableBox, TableCell
-
-Box = tuple[float, float, float, float]
 
 _GRID = Border(0.5, None)
 """The thin black line drawn along every side of a table whose lines cannot be
