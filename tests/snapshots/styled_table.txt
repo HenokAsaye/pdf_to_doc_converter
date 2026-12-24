@@ -1,5 +1,5 @@
 properties title='' author=''
-section 612x792 margins L72 R120 T100 B72
+section 612x792 margins L72 R119.8 T100 B72
 body font Arial 10
 
 TABLE 4x4 widths=['60', '120', '120', '120']
