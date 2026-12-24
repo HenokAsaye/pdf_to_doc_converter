@@ -15,6 +15,8 @@ from pdf2doc.layout.extract.graphics import (
     render_graphic,
 )
 from pdf2doc.layout.extract.images import extract_picture, page_as_image
+from pdf2doc.layout.extract.letters import read_char_spacings
+from pdf2doc.layout.extract.marks import clear_shaded, find_marks
 from pdf2doc.layout.extract.metadata import read_info
 from pdf2doc.layout.extract.ocr import (
     OcrMode,
@@ -30,7 +32,13 @@ from pdf2doc.layout.extract.tables import (
     find_tables,
     place_in_cells,
 )
-from pdf2doc.layout.extract.text import link_markers, read_text, uri_links
+from pdf2doc.layout.extract.text import (
+    link_markers,
+    read_text,
+    text_blocks,
+    upright_spans,
+    uri_links,
+)
 from pdf2doc.layout.geometry import Box, Placed, box_of, contains, contains_center
 from pdf2doc.layout.model import PageContent, RotatedLine, Span, TableBox
 
@@ -49,25 +57,34 @@ def extract_page(
     text runs sideways or upside down is turned upright.
     """
     links = uri_links(page)
-    spans, icons, image_blocks, rotated = read_text(page, links)
+    paths = page.get_drawings(extended=True)
+    drawings = [path for path in paths if path["type"] not in ("clip", "group")]
+    edges, fills = find_edges(drawings, config), find_fills(drawings, config)
+
+    blocks = text_blocks(page)
+    marks = find_marks(upright_spans(blocks), edges[1], drawings, config)
+    spans, icons, image_blocks, rotated = read_text(
+        blocks, links, marks, read_char_spacings(page), config
+    )
     spans.extend(link_markers(spans, icons, links, config))
     pictures = [p for p in (extract_picture(page, b, config) for b in image_blocks) if p]
 
-    paths = page.get_drawings(extended=True)
-    drawings = [path for path in paths if path["type"] not in ("clip", "group")]
-    rules = apply_underlines(spans, find_rules(drawings, config))
-    edges, fills = find_edges(drawings, config), find_fills(drawings, config)
+    rules = [rule for rule in find_rules(drawings, config) if not marks.is_strike(rule)]
+    rules = apply_underlines(spans, rules)
     page_box = tuple(page.rect)
     texts = [box_of(text) for text in (*spans, *rotated)]
     artwork = Artwork()
     if not page.rotation:  # Images on rotated pages are not placed correctly yet (#55).
         artwork = read_artwork(paths, page_box, [*texts, *map(box_of, pictures)], config)
-    tables = find_tables(page, spans, edges, fills, config)
+    # The edges of highlights look like table lines.
+    table_paths = marks.without_highlights(drawings) if marks.highlights else None
+    tables = find_tables(page, spans, edges, fills, config, table_paths)
     tables = [table for table in tables if not is_chart_grid(table, artwork, config)]
     if tables:
         spans = [s for s in spans if not any(contains_span(t, s) for t in tables)]
         rules = [r for r in rules if not any(contains_rule(t, r, config) for t in tables)]
         rotated = place_in_cells(tables, rotated)
+        clear_shaded(tables)
 
     width, height = page.rect.width, page.rect.height
     recognized = None
