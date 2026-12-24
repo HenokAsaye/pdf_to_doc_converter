@@ -22,12 +22,13 @@ DEFAULT_MARGIN = 72.0
 
 @dataclass(frozen=True)
 class Extent:
-    """Where a page's content sits: its left edge and its gaps to the right
-    and bottom edges of the page."""
+    """Where a page's content sits: its left edge and its gaps to the right,
+    bottom, and top edges of the page."""
 
     left: float
     right_gap: float
     bottom_gap: float
+    top_gap: float = 0.0
 
 
 def page_extent(content: PageContent) -> Extent | None:
@@ -43,17 +44,24 @@ def page_extent(content: PageContent) -> Extent | None:
         left=min(box[0] for box in boxes),
         right_gap=content.width - max(box[2] for box in boxes),
         bottom_gap=content.height - max(box[3] for box in boxes),
+        top_gap=min(box[1] for box in boxes),
     )
 
 
-def bottom_margin(extents: list[Extent | None], config: LayoutConfig) -> float:
+def bottom_margin(
+    extents: list[Extent | None], config: LayoutConfig, footer_top: float = 0.0
+) -> float:
     """The PDF's bottom margin, judged from pages that continue onto another
-    page (the last page is usually only partly filled)."""
+    page (the last page is usually only partly filled). footer_top is how far
+    the footer reaches up from the bottom of the page, 0 without one."""
     full_pages = [e for e in extents[:-1] if e is not None] or [e for e in extents if e]
     if not full_pages:
-        return DEFAULT_MARGIN
+        return max(DEFAULT_MARGIN, footer_top)
     gap = min(e.bottom_gap for e in full_pages) - config.bottom_margin_slack
-    return max(0.0, min(gap, config.max_bottom_margin))
+    largest = config.max_bottom_margin
+    if footer_top:
+        largest = max(largest, footer_top + config.max_footer_gap)
+    return max(footer_top, min(gap, largest))
 
 
 def paginate(
