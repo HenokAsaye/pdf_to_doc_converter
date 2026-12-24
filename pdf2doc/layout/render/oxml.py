@@ -8,7 +8,7 @@ from docx.shared import Pt
 
 from pdf2doc.layout.model import Border, Rule
 
-# Word rejects documents whose pPr/tblPr/tcPr children are out of schema order, so
+# Word rejects documents whose pPr/tblPr/tcPr/sectPr children are out of schema order, so
 # hand-built elements are inserted before whichever of these already exist.
 _PPR_AFTER_BORDER = (
     "w:shd", "w:tabs", "w:suppressAutoHyphens", "w:kinsoku", "w:wordWrap",
@@ -17,6 +17,10 @@ _PPR_AFTER_BORDER = (
     "w:mirrorIndents", "w:suppressOverlap", "w:jc", "w:textDirection", "w:textAlignment",
     "w:textboxTightWrap", "w:outlineLvl", "w:divId", "w:cnfStyle", "w:rPr", "w:sectPr",
     "w:pPrChange",
+)  # fmt: skip
+_SECTPR_AFTER_NUMBERING = (
+    "w:cols", "w:formProt", "w:vAlign", "w:noEndnote", "w:titlePg", "w:textDirection",
+    "w:bidi", "w:rtlGutter", "w:docGrid", "w:printerSettings", "w:sectPrChange",
 )  # fmt: skip
 _PPR_AFTER_CONTEXTUAL = _PPR_AFTER_BORDER[_PPR_AFTER_BORDER.index("w:mirrorIndents") :]
 _RPR_AFTER_SPACING = (
@@ -36,6 +40,36 @@ _TCPR_AFTER_BORDERS = (
 )  # fmt: skip
 _TCPR_AFTER_SHADING = _TCPR_AFTER_BORDERS[_TCPR_AFTER_BORDERS.index("w:noWrap") :]
 _TCPR_AFTER_DIRECTION = _TCPR_AFTER_BORDERS[_TCPR_AFTER_BORDERS.index("w:tcFitText") :]
+
+
+def page_number_field(run) -> None:
+    """Make Word replace the run's text, and keep replacing it, with the number
+    of the page it is on."""
+    text = run._r[-1]
+    instruction = OxmlElement("w:instrText")
+    instruction.set(qn("xml:space"), "preserve")
+    instruction.text = " PAGE "
+    for element in (_field_mark("begin"), instruction, _field_mark("separate")):
+        text.addprevious(element)
+    text.addnext(_field_mark("end"))
+
+
+def _field_mark(kind: str):
+    element = OxmlElement("w:fldChar")
+    element.set(qn("w:fldCharType"), kind)
+    return element
+
+
+def restart_page_numbers(section, number: int | None) -> None:
+    """Number the section's pages from number, or go on from the section before
+    if it is None."""
+    properties = section._sectPr
+    for element in properties.findall(qn("w:pgNumType")):
+        properties.remove(element)
+    if number is not None:
+        element = OxmlElement("w:pgNumType")
+        element.set(qn("w:start"), str(number))
+        properties.insert_element_before(element, *_SECTPR_AFTER_NUMBERING)
 
 
 def bottom_border(paragraph, rule: Rule, space: float) -> None:
