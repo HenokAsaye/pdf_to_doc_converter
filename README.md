@@ -341,8 +341,14 @@ The layout engine is new. It does not yet handle:
 - **Character spacing**: a single word with very wide gaps between its letters
   ("T I T L E") keeps the gaps as spaces unless the PDF sets them with its
   character spacing operator, since they could be real spaces.
-- **Headers and footers**: repeated page headers and footers stay in the body
-  text.
+- **Headers and footers**: a line, rule, or picture becomes part of the Word
+  header or footer when it is at the same place, near the top or bottom edge, on
+  three or more pages close together (both, in a two-page PDF). Page numbers
+  become a field that Word fills in, if they count up by one per page; Roman
+  numerals, and numbers that skip because `convert()` was given `pages` that are
+  not in a row, stay body text, and the total in "Page 3 of 12" stays as it is. Headers drawn as a
+  table, and scanned ones that OCR reads differently from page to page, stay in
+  the body too.
 - **Rotated or vertical text**: text turned 90 or 270 degrees (side labels,
   vertical headings) is kept and set to read in its direction. A vertical
   header inside a bordered table stays in its cell; a label elsewhere becomes a
