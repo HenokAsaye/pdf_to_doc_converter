@@ -2,23 +2,24 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import groupby
 
-from docx.enum.text import WD_LINE_SPACING, WD_PARAGRAPH_ALIGNMENT, WD_TAB_ALIGNMENT
+from docx.enum.text import WD_COLOR_INDEX, WD_LINE_SPACING, WD_PARAGRAPH_ALIGNMENT, WD_TAB_ALIGNMENT
 from docx.opc.constants import RELATIONSHIP_TYPE
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Pt, RGBColor
 
 from pdf2doc.layout.config import LayoutConfig
-from pdf2doc.layout.model import BodyFont, FloatingPicture, Paragraph, Row, Span
+from pdf2doc.layout.model import SCRIPT_SCALE, BodyFont, FloatingPicture, Paragraph, Row, Span
 from pdf2doc.layout.render.graphics import render_floating
 from pdf2doc.layout.render.oxml import (
     bottom_border,
     character_spacing,
     disable_contextual_spacing,
     half_point,
+    text_shading,
 )
 
 _ALIGNMENT = {
@@ -33,6 +34,26 @@ _TAB_ALIGNMENT = {
     "right": WD_TAB_ALIGNMENT.RIGHT,
 }
 
+_HIGHLIGHTS = {
+    "000000": WD_COLOR_INDEX.BLACK,
+    "0000FF": WD_COLOR_INDEX.BLUE,
+    "00FFFF": WD_COLOR_INDEX.TURQUOISE,
+    "00FF00": WD_COLOR_INDEX.BRIGHT_GREEN,
+    "FF00FF": WD_COLOR_INDEX.PINK,
+    "FF0000": WD_COLOR_INDEX.RED,
+    "FFFF00": WD_COLOR_INDEX.YELLOW,
+    "000080": WD_COLOR_INDEX.DARK_BLUE,
+    "008080": WD_COLOR_INDEX.TEAL,
+    "008000": WD_COLOR_INDEX.GREEN,
+    "800080": WD_COLOR_INDEX.VIOLET,
+    "800000": WD_COLOR_INDEX.DARK_RED,
+    "808000": WD_COLOR_INDEX.DARK_YELLOW,
+    "808080": WD_COLOR_INDEX.GRAY_50,
+    "C0C0C0": WD_COLOR_INDEX.GRAY_25,
+}
+"""The colors Word's highlighter has. Text on any other color is shaded instead,
+which looks the same."""
+
 
 @dataclass(frozen=True)
 class _Style:
@@ -42,7 +63,10 @@ class _Style:
     italic: bool
     color: str | None
     underline: bool
+    strike: bool
+    highlight: str | None
     superscript: bool
+    subscript: bool
     spacing: float
 
 
@@ -126,7 +150,7 @@ def _pieces(rows: list[Row], body: BodyFont, config: LayoutConfig):
                 if separator:
                     family = families.get(id(previous), body.family)
                     link = previous.link if previous.link == span.link else None
-                    yield separator, _style(previous, family), link
+                    yield separator, _separator_style(previous, span, family), link
 
                 yield from floats
                 floats = []
@@ -155,15 +179,29 @@ def _needs_space(previous: Span, span: Span, emitted: str, text: str, config: La
     return span.x0 - previous.x1 > config.word_gap * min(previous.size, span.size)
 
 
+def _separator_style(previous: Span, span: Span, family: str) -> _Style:
+    """The style of the space between two spans: that of previous, but struck
+    through or highlighted only if both are."""
+    return replace(
+        _style(previous, family),
+        strike=previous.strike and span.strike,
+        highlight=previous.highlight if previous.highlight == span.highlight else None,
+    )
+
+
 def _style(span: Span, family: str) -> _Style:
+    is_script = span.superscript or span.subscript
     return _Style(
         family=family,
-        size=half_point(span.size),
+        size=half_point(span.size / SCRIPT_SCALE if is_script else span.size),
         bold=span.font.bold,
         italic=span.font.italic,
         color=span.color,
         underline=span.underline,
+        strike=span.strike,
+        highlight=span.highlight,
         superscript=span.superscript,
+        subscript=span.subscript,
         spacing=round(span.spacing * 20) / 20,
     )
 
@@ -186,8 +224,16 @@ def _add_run(paragraph, text: str, style: _Style, body: BodyFont, hyperlink) -> 
         font.color.rgb = RGBColor.from_string(style.color)
     if style.underline:
         font.underline = True
+    if style.strike:
+        font.strike = True
+    if style.highlight in _HIGHLIGHTS:
+        font.highlight_color = _HIGHLIGHTS[style.highlight]
+    elif style.highlight:
+        text_shading(run, style.highlight)
     if style.superscript:
         font.superscript = True
+    if style.subscript:
+        font.subscript = True
     if style.spacing:
         character_spacing(run, style.spacing)
     if hyperlink is not None:
