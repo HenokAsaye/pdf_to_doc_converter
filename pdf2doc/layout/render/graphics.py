@@ -54,6 +54,11 @@ def render_page_image(document, picture: Picture, page_break_before: bool) -> No
     paragraph = document.add_paragraph()
     if page_break_before:
         paragraph.paragraph_format.page_break_before = True
+    render_fixed(paragraph, picture)
+
+
+def render_fixed(paragraph, picture: Picture) -> None:
+    """Add picture to paragraph at its PDF position, without moving any text."""
     inline = paragraph.part.new_pic_inline(
         BytesIO(picture.data),
         width=Pt(picture.x1 - picture.x0),
