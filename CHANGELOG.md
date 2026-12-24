@@ -14,6 +14,10 @@ include breaking changes.
   `ConversionResult.failed_pages` lists it. The `strict` argument to `convert()`,
   `--strict`, or pdf2docx's `ignore_page_error=False` on `Converter.convert`
   fails the PDF instead.
+- Charts, diagrams, logos, and shapes drawn as vector paths are kept, as images
+  at their PDF size and position, with the text in them and the labels along
+  their sides. They used to be lost, or, for a chart with gridlines, turned into
+  an empty table. Text in boxes or on colored backgrounds stays editable text.
 - Tables keep more of their look. Each side of a cell keeps the width and
   color of the line drawn along it, and a side the PDF leaves undrawn has none,
   instead of every table getting the same thin grid. Cells keep their shading.
