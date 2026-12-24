@@ -12,9 +12,10 @@ drop-in replacement for [pdf2docx](https://github.com/ArtifexSoftware/pdf2docx)'
 Instead of placing text in floating frames, pdf2doc rebuilds each page as
 normal Word paragraphs. It keeps alignment, indents, tab-aligned columns (such
 as dates on the right), real bullets, line spacing, rules under headings,
-links, tables with or without borders (with each cell's lines, shading, and
-any table inside it), charts and diagrams (as images), and the PDF's page
-breaks, so the result looks like the PDF and is easy to edit.
+links, strike-through, highlighting, subscripts, character spacing, tables with
+or without borders (with each cell's lines, shading, and any table inside it),
+charts and diagrams (as images), and the PDF's page breaks, so the result looks
+like the PDF and is easy to edit.
 
 > **Status:** early development (0.x). The API may still change before 1.0.
 
@@ -330,6 +331,12 @@ The layout engine is new. It does not yet handle:
   this includes diagrams made only of boxes and straight lines, without
   arrowheads. Bullets and icons, shapes behind running text, shapes inside
   table cells, and graphics on rotated pages are left out.
+- **Highlighting**: Word's highlighter has 15 colors, so text on any other color
+  is shaded instead, which looks the same but is removed under Shading rather
+  than Text Highlight Color.
+- **Character spacing**: a single word with very wide gaps between its letters
+  ("T I T L E") keeps the gaps as spaces unless the PDF sets them with its
+  character spacing operator, since they could be real spaces.
 - **Headers and footers**: repeated page headers and footers stay in the body
   text.
 - **Rotated or vertical text**: text turned 90 or 270 degrees (side labels,
