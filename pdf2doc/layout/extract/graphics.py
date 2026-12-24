@@ -61,7 +61,7 @@ def read_artwork(
         box = intersection(expand(tuple(path["rect"]), stroke), clip)
         if box is None or area(box) >= config.graphic_max_page_cover * area(page_box):
             continue
-        if not _is_boxy(path, config):
+        if not is_boxy(path):
             artwork.shapes.append(box)
         elif any(contains_center(box, c) or contains_center(c, box) for c in contents):
             artwork.text_boxes.append(box)
@@ -158,19 +158,26 @@ def _is_line(item: tuple, config: LayoutConfig) -> bool:
     """Whether the item is a straight side, or a rectangle thin enough to be
     one."""
     if item[0] == "l":
-        return min(abs(item[1].x - item[2].x), abs(item[1].y - item[2].y)) <= 1.0
+        return _is_straight(item)
     return item[0] == "re" and min(item[1].width, item[1].height) <= config.max_edge_thickness
 
 
-def _is_boxy(path: dict, config: LayoutConfig) -> bool:
+def is_boxy(path: dict) -> bool:
     """Whether the path is a rectangle, perhaps with rounded corners: straight
     sides make up at least half of its outline."""
     items = path["items"]
     if any(item[0] in ("re", "qu") for item in items):
         return True
-    sides = [item for item in items if item[0] == "l" and _is_line(item, config)]
-    length = sum(abs(start - end) for _, start, end in sides)
+    sides = [item for item in items if item[0] == "l"]
+    if path.get("fill"):  # Filling closes the outline with a side of its own.
+        sides.append(("l", items[-1][-1], items[0][1]))
+    length = sum(abs(start - end) for _, start, end in filter(_is_straight, sides))
     return length >= path["rect"].width + path["rect"].height
+
+
+def _is_straight(line: tuple) -> bool:
+    """Whether a line item is horizontal or vertical."""
+    return min(abs(line[1].x - line[2].x), abs(line[1].y - line[2].y)) <= 1.0
 
 
 def _item_box(item: tuple) -> Box:
