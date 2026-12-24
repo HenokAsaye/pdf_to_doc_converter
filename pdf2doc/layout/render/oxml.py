@@ -24,6 +24,7 @@ _RPR_AFTER_SPACING = (
     "w:bdr", "w:shd", "w:fitText", "w:vertAlign", "w:rtl", "w:cs", "w:em", "w:lang",
     "w:eastAsianLayout", "w:specVanish", "w:oMath",
 )  # fmt: skip
+_RPR_AFTER_SHADING = _RPR_AFTER_SPACING[_RPR_AFTER_SPACING.index("w:fitText") :]
 _TBLPR_AFTER_INDENT = (
     "w:tblBorders", "w:shd", "w:tblLayout", "w:tblCellMar", "w:tblLook", "w:tblCaption",
     "w:tblDescription", "w:tblPrChange",
@@ -63,6 +64,11 @@ def character_spacing(run, points: float) -> None:
     run._r.get_or_add_rPr().insert_element_before(element, *_RPR_AFTER_SPACING)
 
 
+def text_shading(run, color: str) -> None:
+    """Fill the background of the run with color (hex RGB)."""
+    run._r.get_or_add_rPr().insert_element_before(_shading(color), *_RPR_AFTER_SHADING)
+
+
 def cell_text_direction(cell, value: str) -> None:
     """Turn the cell's text to read vertically, e.g. "btLr" (bottom-to-top) or
     "tbRl" (top-to-bottom)."""
@@ -91,11 +97,7 @@ def cell_borders(tc, sides: dict[str, Border | None]) -> None:
 
 def cell_shading(tc, color: str) -> None:
     """Fill the background of the cell element tc with color (hex RGB)."""
-    element = OxmlElement("w:shd")
-    element.set(qn("w:val"), "clear")
-    element.set(qn("w:color"), "auto")
-    element.set(qn("w:fill"), color)
-    tc.get_or_add_tcPr().insert_element_before(element, *_TCPR_AFTER_SHADING)
+    tc.get_or_add_tcPr().insert_element_before(_shading(color), *_TCPR_AFTER_SHADING)
 
 
 def set_table_indent(table, indent: float) -> None:
@@ -146,6 +148,14 @@ def anchored(
     anchor.insert(3, inline.extent)
     anchor.extend(list(inline))
     return anchor
+
+
+def _shading(color: str):
+    element = OxmlElement("w:shd")
+    element.set(qn("w:val"), "clear")
+    element.set(qn("w:color"), "auto")
+    element.set(qn("w:fill"), color)
+    return element
 
 
 def _eighths(points: float) -> str:

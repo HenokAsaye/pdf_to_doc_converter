@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pymupdf
 
-from tests.pdfs import LEFT, LOREM, RIGHT, build_pdf, text_width, wrap
+from tests.pdfs import LEFT, LOREM, RIGHT, build_pdf, spaced_text, text_width, wrap
 
 _SENTENCES = (
     "Designed and maintained services that process millions of documents every day.",
@@ -283,6 +283,37 @@ def multipage(directory: Path) -> str:
     return build_pdf(directory, draw, pages=3, name="multipage.pdf")
 
 
+def text_styles(directory: Path) -> str:
+    """Struck-through, highlighted, and shaded words, subscripts and
+    superscripts, and text with wide and narrow character spacing."""
+
+    def write(page: pymupdf.Page, y: float, *pieces: tuple[str, str]) -> None:
+        """Write pieces of (text, style) one after another."""
+        x = LEFT
+        fills = {"highlight": (1, 1, 0), "shade": (0.8, 0.9, 1)}
+        for text, style in pieces:
+            size = 7 if style in ("sub", "super") else 11
+            end = x + text_width(text, size=size)
+            if style in fills:
+                page.draw_rect((x, y - 10, end, y + 3), color=None, fill=fills[style])
+            rise = {"sub": -2.5, "super": 4}.get(style, 0)
+            page.insert_text((x, y - rise), text, fontsize=size)
+            if style == "strike":
+                page.draw_line((x, y - 3), (end, y - 3), width=0.6)
+            x = end
+
+    def draw(page: pymupdf.Page, _: int) -> None:
+        write(page, 90, ("Keep this, ", ""), ("drop this", "strike"), (", and go on.", ""))
+        write(
+            page, 120, ("Marked ", ""), ("in yellow", "highlight"), (" or ", ""), ("blue", "shade")
+        )
+        write(page, 150, ("H", ""), ("2", "sub"), ("O and x", ""), ("2", "super"), (" + 1", ""))
+        spaced_text(page, LEFT, 180, "SPACED OUT TITLE", 3)
+        spaced_text(page, LEFT, 210, "Slightly condensed text", -0.4)
+
+    return build_pdf(directory, draw, name="text_styles.pdf")
+
+
 SAMPLES: dict[str, Callable[[Path], str]] = {
     "article": article,
     "borderless": borderless,
@@ -294,4 +325,5 @@ SAMPLES: dict[str, Callable[[Path], str]] = {
     "rotated": rotated,
     "styled_table": styled_table,
     "table": table,
+    "text_styles": text_styles,
 }

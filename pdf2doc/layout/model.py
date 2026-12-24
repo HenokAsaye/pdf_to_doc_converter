@@ -15,6 +15,8 @@ from pdf2doc.layout.fonts import FontInfo
 
 DESCENT = 0.21
 """Fraction of the font size that Word places below the baseline."""
+SCRIPT_SCALE = 2 / 3
+"""Size Word draws superscript and subscript text at, as a fraction of its font size."""
 DEFAULT_PITCH = 1.2
 """Line pitch (x font size) of a single line whose spacing the PDF cannot show."""
 CELL_PADDING = 5.4
@@ -42,11 +44,15 @@ class Span:
     font: FontInfo
     color: str | None
     superscript: bool = False
+    subscript: bool = False
     link: str | None = None
     underline: bool = False
+    strike: bool = False
+    highlight: str | None = None
+    """Hex RGB of the color behind the text, or None for none."""
     spacing: float = 0.0
-    """Points added after each character, so text set in a substitute font is
-    as wide as in the PDF."""
+    """Points added after each character: the PDF's own character spacing, or
+    what makes recognized text as wide as in the scan."""
     rotation: int = 0
     """Text angle in degrees, counterclockwise: 0 is upright, 90 reads
     bottom-to-top, 270 reads top-to-bottom, 180 is upside down."""

@@ -43,7 +43,21 @@ def _make_row(spans: list[Span], config: LayoutConfig) -> Row | None:
             segments[-1].spans.append(span)
 
     anchor = max(ordered, key=lambda s: s.size)
+    _mark_subscripts(ordered, anchor, config)
     return Row(segments, anchor.baseline, _dominant_size(ordered), bullet)
+
+
+def _mark_subscripts(spans: list[Span], anchor: Span, config: LayoutConfig) -> None:
+    """Mark the spans set smaller and lower than anchor, right beside other
+    text of the line."""
+    gap = config.subscript_gap * anchor.size
+    for index, span in enumerate(spans):
+        is_low = span.baseline - anchor.baseline >= config.min_subscript_drop * anchor.size
+        is_small = span.size <= config.max_subscript_size * anchor.size
+        follows = index > 0 and span.x0 - spans[index - 1].x1 <= gap
+        leads = index + 1 < len(spans) and spans[index + 1].x0 - span.x1 <= gap
+        if is_low and is_small and (follows or leads):
+            span.subscript = True
 
 
 def _dedupe(spans: list[Span]) -> list[Span]:

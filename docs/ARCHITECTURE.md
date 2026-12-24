@@ -105,7 +105,9 @@ For a fault in one page, raise any other exception.
 | `layout/parallel.py` | Extracts pages, optionally in worker processes that each reopen the PDF, for long documents. |
 | `layout/fonts.py` | PDF font name → Word font family, bold/italic, icon and symbol fonts. |
 | `layout/geometry.py` | Small shared geometry helpers. |
-| `layout/extract/text.py` | Text spans, split at link boundaries; markers for icon-only links; rotated and vertical text as separate lines. |
+| `layout/extract/text.py` | Text spans, split where links, marks, or spacing change; markers for icon-only links; rotated and vertical text as separate lines. |
+| `layout/extract/letters.py` | The letters of a line and the extra space set between them; takes out the spaces PyMuPDF inserts in widely spaced words. |
+| `layout/extract/marks.py` | Strike-through and highlighting, told apart from rules, cell shading, and boxes by ending where the text does. |
 | `layout/extract/drawings.py` | Horizontal rules, underlines, the strokes that outline tables (with the line each draws), and the filled rectangles that shade cells. |
 | `layout/extract/tables.py` | Tables drawn with lines: grid, merged cells, the text in each cell, the line along each side, shading, and tables inside cells. |
 | `layout/extract/images.py` | Raster images, and the image of a whole page that stands in for one that failed. |
@@ -115,7 +117,7 @@ For a fault in one page, raise any other exception.
 | `layout/extract/scan_pictures.py` | Finds isolated picture regions in a flattened searchable scan using raster edges outside the embedded word boxes, and reports when one has no clean crop so the scan is kept. |
 | `layout/extract/hocr.py` | Parses Tesseract's hOCR output into lines, words, and picture regions. |
 | `layout/extract/metadata.py` | Title, author, and dates from the PDF's metadata. |
-| `layout/analyze/rows.py` | Spans → visual lines (rows) → horizontally separated segments; bullets. |
+| `layout/analyze/rows.py` | Spans → visual lines (rows) → horizontally separated segments; bullets; subscripts. |
 | `layout/analyze/paragraphs.py` | Rows → paragraphs; alignment, indents, tab stops, line pitch. |
 | `layout/analyze/borderless.py` | Tables without borders: lines whose text falls into the same three or more columns, told apart from lists and tab-aligned lines. |
 | `layout/analyze/columns.py` | Side-by-side columns: finds the gutters between them and gives each column its own lines, pictures, and rules. |

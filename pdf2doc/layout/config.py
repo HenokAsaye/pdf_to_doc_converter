@@ -57,6 +57,40 @@ class LayoutConfig:
     """Lines that shapes reach across are a chart's grid rather than a table
     only when at most this share of the cells hold text."""
 
+    # Text styles
+    min_strike_height: float = 0.12
+    """Lowest a line can cross text to strike it through (x font size above the
+    baseline). Lower lines are underlines."""
+    max_strike_height: float = 0.5
+    """Highest a line can cross text to strike it through (x font size above the
+    baseline)."""
+    min_highlight_height: float = 0.7
+    """Lowest filled box that highlights text (x font size)."""
+    max_highlight_height: float = 2.0
+    """Tallest filled box that highlights text (x font size); taller ones are
+    boxes around it."""
+    mark_slack: float = 0.5
+    """How far a line or fill can reach past the text it strikes through or
+    highlights (x font size). Rules and shaded boxes reach further."""
+    min_char_spacing: float = 0.02
+    """Smallest gap between letters kept as character spacing (x font size)."""
+    max_char_spacing: float = 0.6
+    """Largest gap between letters kept as character spacing (x font size)."""
+    char_spacing_tolerance: float = 0.02
+    """Allowed variation (x font size) of the gaps between evenly spaced
+    letters."""
+    min_spaced_letters: int = 3
+    """Fewest equal gaps in a row that make character spacing. Fewer are
+    kerning, which moves single pairs of letters."""
+    min_subscript_drop: float = 0.05
+    """Smallest distance (x the line's font size) of a subscript's baseline below
+    the line's."""
+    max_subscript_size: float = 0.85
+    """Largest subscript, as a fraction of the line's font size."""
+    subscript_gap: float = 0.3
+    """Furthest a subscript is from the text it belongs to (x the line's font
+    size)."""
+
     # Lines and segments
     row_baseline_tolerance: float = 0.4
     """Spans whose baselines differ by less than this (x font size) share a line."""

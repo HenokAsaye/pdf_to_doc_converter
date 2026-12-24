@@ -1,14 +1,17 @@
-"""Text spans and the links that cover them."""
+"""Text spans, split where their style, links, or marks change."""
 
 from __future__ import annotations
 
 import math
+from collections.abc import Iterator
 from dataclasses import replace
 from itertools import groupby
 
 import pymupdf
 
 from pdf2doc.layout.config import LayoutConfig
+from pdf2doc.layout.extract.letters import Letter, read_letters
+from pdf2doc.layout.extract.marks import TextMarks
 from pdf2doc.layout.fonts import FLAG_SUPERSCRIPT, FontInfo, clean_text, resolve_font
 from pdf2doc.layout.model import RotatedLine, Span
 
@@ -28,30 +31,48 @@ def uri_links(page: pymupdf.Page) -> list[Link]:
     ]
 
 
-def read_text(
-    page: pymupdf.Page, links: list[Link]
-) -> tuple[list[Span], list[Span], list[dict], list[RotatedLine]]:
-    """Return the page's upright text spans, its icon-font spans, its image
-    blocks, and its lines of rotated text.
+def text_blocks(page: pymupdf.Page) -> list[dict]:
+    """The page's text and image blocks as PyMuPDF extracts them, with the box
+    of every character."""
+    return page.get_text("rawdict", flags=_TEXT_FLAGS)["blocks"]
 
-    Character boxes are only needed to split spans at link boundaries, so the
-    costlier "rawdict" extraction is used only on pages that have links.
-    """
+
+def upright_spans(blocks: list[dict]) -> list[dict]:
+    """The extracted spans of horizontal text among blocks."""
+    return [
+        raw
+        for block in blocks
+        if block["type"] == 0
+        for line in block["lines"]
+        if _rotation(line["dir"]) == 0
+        for raw in line["spans"]
+    ]
+
+
+def read_text(
+    blocks: list[dict],
+    links: list[Link],
+    marks: TextMarks,
+    char_spacings: set[float],
+    config: LayoutConfig,
+) -> tuple[list[Span], list[Span], list[dict], list[RotatedLine]]:
+    """Return the upright text spans, the icon-font spans, the image blocks, and
+    the lines of rotated text among blocks. char_spacings are the values the page
+    sets (see letters.read_char_spacings)."""
     spans: list[Span] = []
     icons: list[Span] = []
     images: list[dict] = []
     rotated: list[RotatedLine] = []
-    mode = "rawdict" if links else "dict"
-    for block in page.get_text(mode, flags=_TEXT_FLAGS)["blocks"]:
+    for block in blocks:
         if block["type"] == 1:
             images.append(block)
             continue
         for line in block["lines"]:
             rotation = _rotation(line["dir"])
             if rotation == 0:
-                for raw in line["spans"]:
-                    for span in _spans(raw, links):
-                        (icons if span.font.is_icon else spans).append(span)
+                letters = read_letters(line, char_spacings, config)
+                for span in _spans(letters, links, marks, config):
+                    (icons if span.font.is_icon else spans).append(span)
             else:
                 rotated_line = _rotated_line(line, rotation)
                 if rotated_line is not None:
@@ -78,7 +99,9 @@ def _rotated_line(line: dict, rotation: int) -> RotatedLine | None:
 
 def _rotated_span(raw: dict, rotation: int) -> Span | None:
     font = resolve_font(raw["font"], raw["flags"])
-    text = raw["text"] if font.is_icon else clean_text(raw["text"])
+    text = "".join(char["c"] for char in raw["chars"])
+    if not font.is_icon:
+        text = clean_text(text)
     if not text.strip():
         return None
     color = raw["color"]
@@ -117,38 +140,46 @@ def link_markers(
     return markers
 
 
-def _spans(raw: dict, links: list[Link]) -> list[Span]:
-    """Build spans from one extracted span, split wherever a link starts or ends."""
-    font = resolve_font(raw["font"], raw["flags"])
+def _spans(
+    letters: list[Letter], links: list[Link], marks: TextMarks, config: LayoutConfig
+) -> Iterator[Span]:
+    """Build spans from one line's letters, split wherever the style, a link, or
+    a mark on the text starts or ends."""
+    for _, same_source in groupby(letters, key=lambda letter: id(letter.source)):
+        group = list(same_source)
+        raw = group[0].source
+        on_span = marks.on(raw, config)
+
+        def style(letter: Letter, raw=raw, on_span=on_span) -> tuple:
+            return (
+                _link_at(letter.center, (raw["bbox"][1] + raw["bbox"][3]) / 2, links),
+                on_span.strikes_at(letter.center),
+                on_span.highlight_at(letter.center),
+                letter.spacing,
+            )
+
+        for (link, strike, highlight, spacing), piece in groupby(group, key=style):
+            span = _span(raw, list(piece))
+            span.link, span.strike, span.highlight = link, strike, highlight
+            span.spacing = spacing
+            yield from _keep(span)
+
+
+def _span(raw: dict, letters: list[Letter]) -> Span:
+    """A span of some of the letters of the extracted span raw."""
     color = raw["color"]
-    base = Span(
-        text="",
-        x0=raw["bbox"][0],
+    return Span(
+        text="".join(letter.text for letter in letters),
+        x0=letters[0].x0,
         y0=raw["bbox"][1],
-        x1=raw["bbox"][2],
+        x1=letters[-1].x1,
         y1=raw["bbox"][3],
         baseline=raw["origin"][1],
         size=raw["size"],
-        font=font,
+        font=resolve_font(raw["font"], raw["flags"]),
         color=f"{color:06X}" if color else None,
         superscript=bool(raw["flags"] & FLAG_SUPERSCRIPT),
     )
-
-    if "chars" not in raw:
-        return _keep(replace(base, text=raw["text"]))
-
-    pieces = []
-    for uri, group in groupby(raw["chars"], key=lambda char: _link_at(char["bbox"], links)):
-        chars = list(group)
-        piece = replace(
-            base,
-            text="".join(char["c"] for char in chars),
-            x0=chars[0]["bbox"][0],
-            x1=chars[-1]["bbox"][2],
-            link=uri,
-        )
-        pieces.extend(_keep(piece))
-    return pieces
 
 
 def _keep(span: Span) -> list[Span]:
@@ -157,9 +188,8 @@ def _keep(span: Span) -> list[Span]:
     return [span] if span.text.strip() else []
 
 
-def _link_at(bbox: tuple[float, float, float, float], links: list[Link]) -> str | None:
-    point = pymupdf.Point((bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2)
-    return next((uri for rect, uri in links if rect.contains(point)), None)
+def _link_at(x: float, y: float, links: list[Link]) -> str | None:
+    return next((uri for rect, uri in links if rect.contains(pymupdf.Point(x, y))), None)
 
 
 def _nearest_text_font(spans: list[Span], target: Span, config: LayoutConfig) -> FontInfo:
