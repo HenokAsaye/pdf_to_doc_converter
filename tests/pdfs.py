@@ -34,6 +34,17 @@ def wrap(text: str, width: float, font: str = "helv", size: float = SIZE) -> lis
     return [*lines, current]
 
 
+def spaced_text(
+    page: pymupdf.Page, x: float, y: float, text: str, spacing: float, size: float = SIZE
+) -> None:
+    """Write text with its baseline at y, setting character spacing with the PDF's
+    Tc operator."""
+    page.insert_font(fontname="helv")
+    page.insert_text((0, 0), " ")
+    content = f"BT /helv {size} Tf {spacing} Tc {x} {page.rect.height - y} Td ({text}) Tj ET"
+    page.parent.update_stream(page.get_contents()[-1], content.encode())
+
+
 def build_pdf(
     directory: Path,
     draw: Callable[[pymupdf.Page, int], None],
