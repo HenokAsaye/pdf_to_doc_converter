@@ -21,12 +21,30 @@ def describe_docx(path: str) -> str:
             f"margins L{_pt(section.left_margin)} R{_pt(section.right_margin)} "
             f"T{_pt(section.top_margin)} B{_pt(section.bottom_margin)}"
         )
+        lines.extend(_headers(section))
     normal = document.styles["Normal"].font
     lines.append(f"body font {normal.name} {_pt(normal.size)}")
     lines.append("")
     for item in document.iter_inner_content():
         lines.extend(_describe(item, indent=""))
     return "\n".join(lines) + "\n"
+
+
+def _headers(section) -> list[str]:
+    """The headers and footers the section defines, with their distance from the
+    edge of the page, and where its page numbers start if they start anew."""
+    lines = [f"  pages from {n}" for n in section._sectPr.xpath("w:pgNumType/@w:start")]
+    names = ["header", "footer", "even_page_header", "even_page_footer"]
+    if section.different_first_page_header_footer:
+        names += ["first_page_header", "first_page_footer"]
+    for name in names:
+        part = getattr(section, name)
+        if not part.is_linked_to_previous:
+            distance = section.header_distance if "header" in name else section.footer_distance
+            lines.append(f"  {name} at {_pt(distance)}")
+            for item in part.iter_inner_content():
+                lines.extend(_describe(item, indent="    "))
+    return lines
 
 
 def _describe(item: Paragraph | Table, indent: str) -> list[str]:
@@ -49,6 +67,8 @@ def _paragraph(paragraph: Paragraph, indent: str) -> list[str]:
         attributes.append(f"align={fmt.alignment.name.lower()}")
     if fmt.left_indent is not None:
         attributes.append(f"indent={_pt(fmt.left_indent)}")
+    if fmt.right_indent is not None:
+        attributes.append(f"right={_pt(fmt.right_indent)}")
     if fmt.first_line_indent is not None:
         attributes.append(f"first={_pt(fmt.first_line_indent)}")
     if fmt.space_before:
@@ -80,6 +100,8 @@ def _run(run: Run) -> str:
         return _picture(drawing)
     font = run.font
     attributes = [repr(run.text)]
+    for instruction in run._r.findall(qn("w:instrText")):
+        attributes.append(f"field={instruction.text.strip()}")
     for name in ("bold", "italic", "underline", "strike", "superscript", "subscript"):
         if getattr(font, name):
             attributes.append(name)
