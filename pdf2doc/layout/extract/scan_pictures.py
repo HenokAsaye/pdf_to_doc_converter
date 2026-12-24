@@ -32,10 +32,6 @@ def scan_pictures(
     scan margin or overlaps editable text, so it has no clean crop, or the page
     cannot be analyzed. Boxes and table borders around text are not pictures.
     """
-    if page.rotation:
-        # Text trace and displayed pixels use different coordinates on a
-        # rotated page.
-        return None
     raster = raster & page.rect
     if raster.is_empty:
         return []
