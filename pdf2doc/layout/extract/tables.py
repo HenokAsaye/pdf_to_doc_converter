@@ -3,7 +3,10 @@ each cell's sides, its shading, and the tables drawn inside it."""
 
 from __future__ import annotations
 
+from inspect import signature
+
 import pymupdf
+import pymupdf.table
 
 from pdf2doc.layout.config import LayoutConfig
 from pdf2doc.layout.extract.drawings import Edge, Fill
@@ -14,24 +17,17 @@ _GRID = Border(0.5, None)
 """The thin black line drawn along every side of a table whose lines cannot be
 read, such as lines drawn as the outlines of filled shapes."""
 
-# PyMuPDF 2.x detects tables with a layout model that runs on many cores by
-# default (use_layout=True), which is slow and leaves no cores for extracting
-# pages in parallel. We only need its line-based grid detection, so we turn the
-# model off. The argument does not exist before PyMuPDF 2.x, where the line
-# strategy is already the default, so we detect support once and fall back.
-_use_layout_off: dict[str, bool] | None = None
 
+def _find_tables(page: pymupdf.Page, paths: list[dict] | None):
+    """PyMuPDF's line-based tables, among paths if given instead of the page's.
 
-def _find_tables(page: pymupdf.Page):
-    global _use_layout_off
-    if _use_layout_off is None:
-        try:
-            tables = page.find_tables(use_layout=False)
-            _use_layout_off = {"use_layout": False}
-            return tables
-        except TypeError:
-            _use_layout_off = {}
-    return page.find_tables(**_use_layout_off)
+    PyMuPDF 2.x detects tables with a layout model that runs on many cores by
+    default, which is slow and leaves no cores for extracting pages in parallel,
+    so it is turned off. Older versions lack that argument, or paths too.
+    """
+    options = {"use_layout": False, "paths": paths}
+    supported = signature(pymupdf.table.find_tables).parameters
+    return page.find_tables(**{name: v for name, v in options.items() if name in supported})
 
 
 def find_tables(
@@ -40,11 +36,13 @@ def find_tables(
     edges: tuple[list[Edge], list[Edge]],
     fills: list[Fill],
     config: LayoutConfig,
+    paths: list[dict] | None = None,
 ) -> list[TableBox]:
     """Tables drawn with lines on the page, with the spans that fall in each
-    cell. A table drawn inside a cell of another is put in that cell."""
+    cell. A table drawn inside a cell of another is put in that cell. Paths, if
+    given, are the only drawings to look for lines in."""
     tables = []
-    for found in _find_tables(page).tables:
+    for found in _find_tables(page, paths).tables:
         boxes = [
             cell
             for row in found.rows
