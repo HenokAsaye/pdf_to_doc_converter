@@ -28,6 +28,7 @@ __all__ = [
     "ConversionResult",
     "DocxTarget",
     "PdfSource",
+    "PdfTarget",
     "convert",
     "extract_tables",
 ]
@@ -37,6 +38,9 @@ PdfSource: TypeAlias = str | os.PathLike[str] | bytes | bytearray | memoryview |
 
 DocxTarget: TypeAlias = str | os.PathLike[str] | BinaryIO
 """Where to write the .docx: a file path or a writable binary stream."""
+
+PdfTarget: TypeAlias = str | os.PathLike[str] | BinaryIO
+"""Where to write a debug PDF: a file path or a writable binary stream."""
 
 
 @dataclass(frozen=True)
@@ -85,6 +89,8 @@ def convert(
     config: LayoutConfig = DEFAULT_CONFIG,
     on_progress: Callable[[int, int], None] | None = None,
     strict: bool = False,
+    debug_pdf: PdfTarget | None = None,
+    layout_file: str | os.PathLike[str] | None = None,
 ) -> ConversionResult:
     """Convert a PDF to a Word (.docx) document.
 
@@ -122,6 +128,11 @@ def convert(
     in failed_pages. The pdf2docx engine leaves such a page out instead. With
     strict, the first such page raises ConversionError and nothing is written.
 
+    debug_pdf, a path or a writable binary stream, gets a copy of the converted
+    pages with the layout found on them drawn over it, to show why a page
+    converts as it does. layout_file, a path, gets the same layout as JSON, whose
+    contents may change between versions. Only the layout engine can write them.
+
     Raises ConversionError if the PDF cannot be opened or converted, the
     password is missing or wrong, the pages are out of range, the engine is
     unknown or unavailable, or OCR is needed but Tesseract or one of the
@@ -133,6 +144,9 @@ def convert(
     _check_page_arguments(start, end, pages)
     pdf = _load(source)
     output = _output(target, pdf)
+    debug_output = None if debug_pdf is None else _writable(debug_pdf, "debug_pdf")
+    if isinstance(debug_output, str) and _is_same_file(debug_output, pdf.path):
+        raise ConversionError(f"The debug PDF would replace the PDF itself: '{debug_output}'.")
     destination = f"'{output}'" if isinstance(output, str) else "the output stream"
 
     with _opened(pdf, password, f"convert {pdf.label} to {destination}") as document:
@@ -148,6 +162,8 @@ def convert(
             workers=workers,
             on_progress=on_progress,
             strict=strict,
+            debug_pdf=debug_output,
+            layout_file=None if layout_file is None else os.fspath(layout_file),
         )
         counts = selected.convert(job)
 
@@ -252,11 +268,23 @@ def _output(target: DocxTarget | None, pdf: _Pdf) -> str | BinaryIO:
         if pdf.path is None:
             raise ValueError("target is required when the PDF is given as bytes or a stream.")
         return default_output_path(pdf.path)
+    return _writable(target, "target")
+
+
+def _writable(target: DocxTarget | PdfTarget, name: str) -> str | BinaryIO:
+    """target as a path or a stream. name is the argument it was given as."""
     if isinstance(target, (str, os.PathLike)):
         return os.fspath(target)
     if hasattr(target, "write"):
         return target
-    raise TypeError(f"target must be a path or a binary stream, not {type(target).__name__}")
+    raise TypeError(f"{name} must be a path or a binary stream, not {type(target).__name__}")
+
+
+def _is_same_file(path: str, other: str | None) -> bool:
+    try:
+        return other is not None and os.path.samefile(path, other)
+    except OSError:
+        return False  # One of them does not exist.
 
 
 @contextmanager
