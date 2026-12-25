@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from itertools import groupby
 
@@ -72,6 +73,15 @@ class _Style:
     is_page_number: bool
 
 
+@dataclass(frozen=True)
+class _Piece:
+    """The text of one span, and what separates it from the text before it."""
+
+    separator: str
+    text: str
+    span: Span
+
+
 def render_paragraph(container, block: Paragraph, body: BodyFont, config: LayoutConfig) -> None:
     """Add block to container (the document, a table cell, a header, or a footer)."""
     paragraph = container.add_paragraph(style="List Bullet" if block.is_bullet else None)
@@ -124,43 +134,62 @@ def _write_text(paragraph, rows: list[Row], body: BodyFont, config: LayoutConfig
 
 
 def _pieces(rows: list[Row], body: BodyFont, config: LayoutConfig):
-    """Yield (text, style, link) for every piece of text, including the spaces
-    and tabs that the PDF expressed only as gaps between spans. A row's floating
-    pictures come just before its first text, so each is anchored on the line
-    beside it."""
-    previous: Span | None = None
-    emitted = ""
-    for row_index, row in enumerate(rows):
+    """Yield (text, style, link) for every piece of text and every separator
+    between them. A row's floating pictures come just before its first text, so
+    each is anchored on the line beside it."""
+    previous: _Piece | None = None
+    for row in rows:
         families = _row_families(row, body)
         floats = row.floats
-        for seg_index, segment in enumerate(row.segments):
-            for span_index, span in enumerate(segment.spans):
-                text = span.text
-                if span_index == 0:
-                    text = text.lstrip()
-                if span_index == len(segment.spans) - 1:
-                    text = text.rstrip()
-                if not text:
-                    continue
-
-                separator = ""
-                if previous is not None:
-                    if span_index == 0 and seg_index > 0:
-                        separator = "\t"
-                    elif span_index == 0 and row_index > 0:
-                        separator = "" if emitted.endswith(("-", " ")) else " "
-                    elif _needs_space(previous, span, emitted, text, config):
-                        separator = " "
-                if separator:
-                    family = families.get(id(previous), body.family)
-                    link = previous.link if previous.link == span.link else None
-                    yield separator, _separator_style(previous, span, family), link
-
-                yield from floats
-                floats = []
-                yield text, _style(span, families[id(span)]), span.link
-                previous, emitted = span, text
+        for piece in _row_pieces(row, previous, config):
+            span = piece.span
+            if previous is not None and piece.separator:
+                before = previous.span
+                family = families.get(id(before), body.family)
+                link = before.link if before.link == span.link else None
+                yield piece.separator, _separator_style(before, span, family), link
+            yield from floats
+            floats = []
+            yield piece.text, _style(span, families[id(span)]), span.link
+            previous = piece
         yield from floats
+
+
+def plain_text(rows: list[Row], config: LayoutConfig) -> str:
+    """The text of a paragraph's rows, as render_paragraph writes it."""
+    text = ""
+    previous: _Piece | None = None
+    for row in rows:
+        for piece in _row_pieces(row, previous, config):
+            text += piece.separator + piece.text
+            previous = piece
+    return text
+
+
+def _row_pieces(row: Row, previous: _Piece | None, config: LayoutConfig) -> Iterator[_Piece]:
+    """The row's text, span by span, with the spaces and tabs that the PDF
+    expressed only as gaps between spans. previous is the last piece of the
+    paragraph's rows above, or None if there is none."""
+    for seg_index, segment in enumerate(row.segments):
+        for span_index, span in enumerate(segment.spans):
+            text = span.text
+            if span_index == 0:
+                text = text.lstrip()
+            if span_index == len(segment.spans) - 1:
+                text = text.rstrip()
+            if not text:
+                continue
+
+            separator = ""
+            if previous is not None:
+                if span_index == 0 and seg_index > 0:
+                    separator = "\t"
+                elif span_index == 0:
+                    separator = "" if previous.text.endswith(("-", " ")) else " "
+                elif _needs_space(previous, span, text, config):
+                    separator = " "
+            previous = _Piece(separator, text, span)
+            yield previous
 
 
 def _row_families(row: Row, body: BodyFont) -> dict[int, str]:
@@ -177,10 +206,11 @@ def _row_families(row: Row, body: BodyFont) -> dict[int, str]:
     return families
 
 
-def _needs_space(previous: Span, span: Span, emitted: str, text: str, config: LayoutConfig) -> bool:
-    if emitted.endswith((" ", "\t")) or text.startswith(" "):
+def _needs_space(previous: _Piece, span: Span, text: str, config: LayoutConfig) -> bool:
+    if previous.text.endswith((" ", "\t")) or text.startswith(" "):
         return False
-    return span.x0 - previous.x1 > config.word_gap * min(previous.size, span.size)
+    before = previous.span
+    return span.x0 - before.x1 > config.word_gap * min(before.size, span.size)
 
 
 def _separator_style(previous: Span, span: Span, family: str) -> _Style:

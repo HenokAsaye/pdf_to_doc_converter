@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import TypeAlias
 
 from pdf2doc.layout.fonts import FontInfo
 
@@ -198,6 +199,11 @@ class PageContent:
     image: Picture | None = None
     """The whole page as one picture, set instead of the rest when the page could
     not be converted."""
+
+
+TableRows: TypeAlias = list[list[str | None]]
+"""A table's rows of cell text. Slots covered by a merged cell, other than its
+top-left one, are None."""
 
 
 @dataclass(frozen=True)

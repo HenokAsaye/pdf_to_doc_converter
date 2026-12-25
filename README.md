@@ -7,7 +7,8 @@
 Convert PDF files to editable Word (`.docx`) documents that keep the PDF's
 layout. pdf2doc is a Python library and a command-line tool, and works as a
 drop-in replacement for [pdf2docx](https://github.com/ArtifexSoftware/pdf2docx)'s
-`Converter` and `parse`.
+`Converter` and `parse`. It can also [read just the tables](#extracting-tables),
+as Python lists or CSV files.
 
 Instead of placing text in floating frames, pdf2doc rebuilds each page as
 normal Word paragraphs. It keeps alignment, indents, tab-aligned columns (such
@@ -138,6 +139,33 @@ number in its error message counts from 1.
 A problem that affects every page, such as Tesseract not being installed for a
 scanned PDF, still stops the conversion.
 
+### Extracting tables
+
+`extract_tables` returns the text of a PDF's tables without writing a `.docx`.
+Each table is a list of rows, and each row a list of cell texts:
+
+```python
+import pdf2doc
+
+for table in pdf2doc.extract_tables("report.pdf", start=0, end=5):
+    for row in table:
+        print(row)  # such as ['Pages', '12', '12']
+```
+
+These are the tables that `convert` writes to Word with the layout engine. An
+empty cell is `""`. A merged cell's text is in its top-left slot, and the other
+slots it covers are `None`. Paragraphs in a cell are separated by newlines, and a
+table inside a cell is part of that cell's text, with tabs between its cells.
+
+Tables without borders are found from how their text lines up, which is less
+certain, so they are left out unless you pass `borderless=True`. The page,
+`password`, `ocr`, `lang`, `workers`, `config`, `on_progress`, and `strict`
+arguments work as in `convert`; a page that cannot be read has its tables left
+out, with a logged warning. On the command line, use
+[`pdf2doc table`](#tables-as-text-or-csv).
+
+### Tuning the layout
+
 To tune how the layout is interpreted, pass a `LayoutConfig`. Every threshold
 is documented in `pdf2doc/layout/config.py`:
 
@@ -170,6 +198,18 @@ default as in pdf2docx; `False` is the same as `strict=True`. `convert` returns 
 `ConversionResult` with `output_path`, `pages_converted`, `native_pages`,
 `ocr_pages`, and `failed_pages`.
 
+`Converter.extract_tables` returns the same lists as pdf2docx's, except that the
+text of a table inside a cell is not written as Python lists:
+
+```python
+cv = Converter("report.pdf")
+tables = cv.extract_tables(start=0, end=1)
+cv.close()
+```
+
+As in pdf2docx, it includes tables without borders only with
+`extract_stream_table=True`. It also accepts the three keywords above.
+
 ## Command line
 
 ```bash
@@ -187,6 +227,7 @@ pdf2doc input.pdf --engine pdf2docx     # use the pdf2docx engine (see below)
 pdf2doc input.pdf --strict              # fail if any page cannot be converted
 pdf2doc input.pdf --quiet               # only errors, warnings, final summary
 pdf2doc input.pdf --verbose             # announce each file, show elapsed time
+pdf2doc table input.pdf                 # print the tables (see below)
 ```
 
 If a font used in the PDF isn't installed, Word substitutes a similar one, so
@@ -201,6 +242,31 @@ final "Done: ..." line are still printed. `--verbose` instead adds a line before
 each file naming it and its page count, and the time it took after. Output is
 in color when standard output or standard error is a terminal, unless the
 `NO_COLOR` environment variable is set (see [no-color.org](https://no-color.org/)).
+
+### Tables as text or CSV
+
+`pdf2doc table` reads the tables in one PDF without converting it:
+
+```bash
+pdf2doc table report.pdf                 # print the tables
+pdf2doc table report.pdf --csv ./tables  # write one CSV file per table
+pdf2doc table report.pdf --borderless    # also find tables without borders
+```
+
+```text
+Table 1
+Metric | Before | After
+Pages  | 12     | 12
+Tables | 5      | 3
+```
+
+With `--csv`, the files are named after the PDF (`report-table-1.csv`,
+`report-table-2.csv`, and so on) and written as UTF-8. If one of them exists,
+nothing is written unless you pass `--force`. `--start`, `--end`, `--password`,
+`--ocr`, `--lang`, `--workers`, and `--strict` work as for a conversion. The exit
+code is 0 even if the PDF has no tables, and 1 if it cannot be read.
+
+To convert the PDFs in a folder named `table`, write it as `./table`.
 
 ### Many PDFs at once
 

@@ -1,9 +1,11 @@
-"""The public conversion API: open and check the PDF, then run an engine."""
+"""The public API: open and check the PDF, then run an engine to convert it, or
+read its tables."""
 
 from __future__ import annotations
 
 import os
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from typing import BinaryIO, TypeAlias
 
@@ -11,10 +13,24 @@ import pymupdf
 
 from pdf2doc.engines import DEFAULT_ENGINE, ConversionJob, get_engine
 from pdf2doc.errors import ConversionError
-from pdf2doc.layout import DEFAULT_CONFIG, LayoutConfig, OcrMode, check_language
+from pdf2doc.layout import (
+    DEFAULT_CONFIG,
+    LayoutConfig,
+    OcrMode,
+    TableRows,
+    check_language,
+    read_tables,
+)
 from pdf2doc.validation import default_output_path
 
-__all__ = ["ConversionError", "ConversionResult", "DocxTarget", "PdfSource", "convert"]
+__all__ = [
+    "ConversionError",
+    "ConversionResult",
+    "DocxTarget",
+    "PdfSource",
+    "convert",
+    "extract_tables",
+]
 
 PdfSource: TypeAlias = str | os.PathLike[str] | bytes | bytearray | memoryview | BinaryIO
 """A PDF given as a file path, its raw bytes, or a readable binary stream."""
@@ -113,19 +129,13 @@ def convert(
     for invalid arguments.
     """
     selected = get_engine(engine)
-    ocr_mode = _ocr_mode(ocr)
-    if lang is not None:
-        config = replace(config, ocr_language=check_language(lang))
-    if workers < 1:
-        raise ValueError(f"workers must be 1 or greater, not {workers}.")
-    if pages is not None and (start is not None or end is not None):
-        raise ValueError("Pass either pages or start/end, not both.")
+    ocr_mode, config = _reading_options(ocr, lang, workers, config)
+    _check_page_arguments(start, end, pages)
     pdf = _load(source)
     output = _output(target, pdf)
-    document = _open(pdf)
+    destination = f"'{output}'" if isinstance(output, str) else "the output stream"
 
-    try:
-        _unlock(document, pdf, password)
+    with _opened(pdf, password, f"convert {pdf.label} to {destination}") as document:
         indexes = _select_pages(document.page_count, start, end, pages)
         job = ConversionJob(
             document=document,
@@ -140,16 +150,79 @@ def convert(
             strict=strict,
         )
         counts = selected.convert(job)
-    except ConversionError:
-        raise
-    except Exception as exc:
-        destination = f"'{output}'" if isinstance(output, str) else "the output stream"
-        raise ConversionError(f"Failed to convert {pdf.label} to {destination}: {exc}") from exc
-    finally:
-        document.close()
 
     output_path = output if isinstance(output, str) else None
     return ConversionResult(output_path, counts.converted, counts.ocr, counts.failed)
+
+
+def extract_tables(
+    source: PdfSource,
+    start: int | None = None,
+    end: int | None = None,
+    pages: Iterable[int] | None = None,
+    *,
+    password: str | None = None,
+    ocr: str = "auto",
+    lang: str | None = None,
+    workers: int = 1,
+    config: LayoutConfig = DEFAULT_CONFIG,
+    on_progress: Callable[[int, int], None] | None = None,
+    strict: bool = False,
+    borderless: bool = False,
+) -> list[TableRows]:
+    """Return the text of each table in a PDF, without writing a .docx.
+
+    Each table is a list of rows, and each row a list with the text of every
+    cell, "" for an empty one. A merged cell's text is in its top-left slot and
+    the other slots it covers are None. Paragraphs in a cell are separated by
+    newlines. A table inside a cell is part of that cell's text, with its cells
+    separated by tabs.
+
+    The tables are those convert's layout engine writes, in page order, and the
+    arguments they share mean the same. Tables without borders are found from
+    how their text lines up, which is less certain, so they are left out unless
+    borderless is set.
+
+    A page that cannot be read does not stop the others: its tables are left
+    out, and a warning with its 0-based index is logged to the "pdf2doc" logger.
+    With strict, it raises ConversionError instead. Other errors are raised as
+    in convert.
+    """
+    ocr_mode, config = _reading_options(ocr, lang, workers, config)
+    _check_page_arguments(start, end, pages)
+    pdf = _load(source)
+
+    with _opened(pdf, password, f"extract tables from {pdf.label}") as document:
+        return read_tables(
+            document,
+            _select_pages(document.page_count, start, end, pages),
+            config,
+            ocr_mode,
+            workers=workers,
+            source=pdf.path if pdf.path is not None else pdf.data,
+            password=password,
+            on_progress=on_progress,
+            strict=strict,
+            borderless=borderless,
+        )
+
+
+def _reading_options(
+    ocr: str, lang: str | None, workers: int, config: LayoutConfig
+) -> tuple[OcrMode, LayoutConfig]:
+    """Check the options for reading pages. Return the OCR mode, and config with
+    lang applied."""
+    mode = _ocr_mode(ocr)
+    if lang is not None:
+        config = replace(config, ocr_language=check_language(lang))
+    if workers < 1:
+        raise ValueError(f"workers must be 1 or greater, not {workers}.")
+    return mode, config
+
+
+def _check_page_arguments(start: int | None, end: int | None, pages: Iterable[int] | None) -> None:
+    if pages is not None and (start is not None or end is not None):
+        raise ValueError("Pass either pages or start/end, not both.")
 
 
 def _ocr_mode(ocr: str) -> OcrMode:
@@ -184,6 +257,22 @@ def _output(target: DocxTarget | None, pdf: _Pdf) -> str | BinaryIO:
     if hasattr(target, "write"):
         return target
     raise TypeError(f"target must be a path or a binary stream, not {type(target).__name__}")
+
+
+@contextmanager
+def _opened(pdf: _Pdf, password: str | None, task: str) -> Iterator[pymupdf.Document]:
+    """Open and unlock pdf, and close it afterwards. An unexpected error in
+    between is raised as a ConversionError saying that task failed."""
+    document = _open(pdf)
+    try:
+        _unlock(document, pdf, password)
+        yield document
+    except ConversionError:
+        raise
+    except Exception as exc:
+        raise ConversionError(f"Failed to {task}: {exc}") from exc
+    finally:
+        document.close()
 
 
 def _open(pdf: _Pdf) -> pymupdf.Document:
