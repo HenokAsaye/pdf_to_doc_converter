@@ -22,4 +22,6 @@ class LayoutEngine:
             password=job.password,
             on_progress=job.on_progress,
             strict=job.strict,
+            debug_pdf=job.debug_pdf,
+            layout_file=job.layout_file,
         )
