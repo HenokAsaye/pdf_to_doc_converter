@@ -8,6 +8,12 @@ include breaking changes.
 ## [Unreleased]
 
 ### Added
+- `pdf2doc.extract_tables()` returns the text of a PDF's tables as lists of rows,
+  without writing a `.docx`, and `pdf2doc table` prints them or, with `--csv`,
+  writes each to a CSV file. `Converter.extract_tables()` takes pdf2docx's
+  arguments, so code that calls it only needs to change the import. Tables
+  without borders are included on request. A folder named `table` must now be
+  given to the `pdf2doc` command as `./table`.
 - Running titles and page numbers become real Word headers and footers, along
   with the rules and logos beside them, instead of interrupting the text on
   every page. The page number is a field that Word keeps up to date. A first page
