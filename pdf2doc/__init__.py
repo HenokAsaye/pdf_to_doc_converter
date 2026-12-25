@@ -6,7 +6,7 @@ the PDF's layout.
     pdf2doc.convert("report.pdf", "report.docx")
 """
 
-from pdf2doc.api import ConversionError, ConversionResult, convert
+from pdf2doc.api import ConversionError, ConversionResult, convert, extract_tables
 from pdf2doc.compat import Converter, parse
 from pdf2doc.layout import LayoutConfig
 
@@ -19,5 +19,6 @@ __all__ = [
     "LayoutConfig",
     "__version__",
     "convert",
+    "extract_tables",
     "parse",
 ]
