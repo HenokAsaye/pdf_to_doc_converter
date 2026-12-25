@@ -8,6 +8,9 @@ include breaking changes.
 ## [Unreleased]
 
 ### Added
+- Sample PDFs in `examples/`, one with real text and one scanned, and
+  `examples/demo.py`, which converts both and shows them before and after. The
+  README says what quality to expect, with measured OCR accuracy.
 - `--pages` on the command line takes page numbers and ranges, such as `0,2,5-8`.
   With `--one-based`, pages are counted from 1 in `--pages`, `--start`, and
   `--end`, and in errors and warnings. Errors about pages outside the document say
