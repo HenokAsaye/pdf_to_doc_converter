@@ -80,7 +80,8 @@ PDF page ──extract──► PageContent ──analyze──► PageLayout �
    spacing, and divide the pages into `Section`s that share their headers and
    footers;
 4. **paginate**: decide where Word needs a hard page break and rejoin
-   paragraphs the PDF split across pages;
+   paragraphs the PDF split across pages; then, with `join_hyphenated`, mark the
+   rows whose last hyphen only splits a word;
 5. **render** all sections into one `.docx`, one Word section each.
 
 `build_docx` runs all five steps. `read_tables` runs the first four, so that it
@@ -165,6 +166,7 @@ break holds rows of both pages.
 | `layout/analyze/tables.py` | Paragraphs and tables inside each table cell. |
 | `layout/analyze/spacing.py` | Space-before for each block, so it lands at its PDF position. |
 | `layout/analyze/pagination.py` | Page extents, bottom margin, hard breaks, joining split paragraphs. |
+| `layout/analyze/hyphens.py` | Which hyphens at line ends only split a word, by the document's own words and a word list. The renderer leaves them out. |
 | `layout/analyze/running.py` | Headers and footers: what pages repeat near their edges, and which number is the page number. |
 | `layout/analyze/sections.py` | Pages → sections that share their headers and footers. |
 | `layout/render/document.py` | Document defaults, fonts, page geometry, properties, reproducible save. |
@@ -241,6 +243,8 @@ named constants in `model.py`.
   several workers gives the same bytes as a single process: workers only
   extract pages, which is deterministic, and the pages are rejoined in order
   before analysis and rendering.
+- With `join_hyphenated`, the output also depends on the word list. The default is
+  the system's, so machines may differ; set `LayoutConfig.word_list` to avoid that.
 - `uv.lock` pins every dependency. CI, the Docker image, and `uv sync` all
   install from it, and CI fails if it is out of date.
 - PyMuPDF 2.x needs Python 3.11 or newer, so on Python 3.10 the lock installs
