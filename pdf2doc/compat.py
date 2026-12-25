@@ -12,9 +12,17 @@ import os
 from collections.abc import Iterable
 from types import TracebackType
 
-from pdf2doc.api import ConversionResult, DocxTarget, PdfSource, convert, extract_tables
+from pdf2doc.api import (
+    ConversionResult,
+    DocxTarget,
+    PdfSource,
+    PdfTarget,
+    convert,
+    extract_tables,
+)
 from pdf2doc.engines import DEFAULT_ENGINE
 from pdf2doc.layout import DEFAULT_CONFIG, LayoutConfig, TableRows
+from pdf2doc.validation import default_debug_path
 
 __all__ = ["Converter", "parse"]
 
@@ -108,6 +116,36 @@ class Converter:
             config=self._config,
             strict=not ignore_page_error,
             borderless=extract_stream_table,
+        )
+
+    def debug_page(
+        self,
+        i: int,
+        docx_filename: DocxTarget | None = None,
+        debug_pdf: PdfTarget | None = None,
+        layout_file: str | os.PathLike[str] | None = None,
+    ) -> ConversionResult:
+        """Convert page i (0-based) to docx_filename, and write a copy of the page
+        with the layout found on it drawn over it to debug_pdf.
+
+        As in pdf2docx, debug_pdf defaults to the PDF's path with debug_ before
+        the file name. Unlike there, the layout is written as JSON only if
+        layout_file is given, and not in pdf2docx's format. The layout engine does
+        this, whichever engine convert uses."""
+        if debug_pdf is None:
+            if not isinstance(self._source, (str, os.PathLike)):
+                raise ValueError(
+                    "debug_pdf is required when the PDF is given as bytes or a stream."
+                )
+            debug_pdf = default_debug_path(os.fspath(self._source))
+        return convert(
+            self._source,
+            docx_filename,
+            pages=[i],
+            password=self._password,
+            config=self._config,
+            debug_pdf=debug_pdf,
+            layout_file=layout_file,
         )
 
     def close(self) -> None:
