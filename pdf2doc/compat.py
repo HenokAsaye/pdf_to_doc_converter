@@ -12,9 +12,9 @@ import os
 from collections.abc import Iterable
 from types import TracebackType
 
-from pdf2doc.api import ConversionResult, DocxTarget, PdfSource, convert
+from pdf2doc.api import ConversionResult, DocxTarget, PdfSource, convert, extract_tables
 from pdf2doc.engines import DEFAULT_ENGINE
-from pdf2doc.layout import DEFAULT_CONFIG, LayoutConfig
+from pdf2doc.layout import DEFAULT_CONFIG, LayoutConfig, TableRows
 
 __all__ = ["Converter", "parse"]
 
@@ -75,6 +75,39 @@ class Converter:
             workers=_workers(multi_processing, cpu_count),
             config=self._config,
             strict=not ignore_page_error,
+        )
+
+    def extract_tables(
+        self,
+        start: int = 0,
+        end: int | None = None,
+        pages: Iterable[int] | None = None,
+        *,
+        multi_processing: bool = False,
+        cpu_count: int = 0,
+        ignore_page_error: bool = True,
+        extract_stream_table: bool = False,
+    ) -> list[TableRows]:
+        """Return the text of each table as a list of rows, without writing a
+        .docx. Choose pages as in convert.
+
+        As in pdf2docx, tables without borders are left out unless
+        extract_stream_table is set, and slots covered by a merged cell are
+        None. multi_processing, cpu_count, and ignore_page_error work as in
+        convert, except that a page that cannot be read has its tables left out.
+        The layout engine reads the tables, whichever engine convert uses."""
+        if pages is not None:
+            start, end = None, None
+        return extract_tables(
+            self._source,
+            start,
+            end,
+            pages,
+            password=self._password,
+            workers=_workers(multi_processing, cpu_count),
+            config=self._config,
+            strict=not ignore_page_error,
+            borderless=extract_stream_table,
         )
 
     def close(self) -> None:
