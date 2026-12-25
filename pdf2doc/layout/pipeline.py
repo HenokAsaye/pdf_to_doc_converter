@@ -29,6 +29,7 @@ from pdf2doc.layout.analyze import (
 )
 from pdf2doc.layout.analyze.pagination import DEFAULT_MARGIN
 from pdf2doc.layout.config import DEFAULT_CONFIG, LayoutConfig
+from pdf2doc.layout.debug import write_debug_pdf, write_layout_json
 from pdf2doc.layout.extract import OcrMode, page_as_image, read_info
 from pdf2doc.layout.model import (
     DEFAULT_EDGE_DISTANCE,
@@ -44,7 +45,6 @@ from pdf2doc.layout.model import (
     PageFrame,
     PageLayout,
     Section,
-    Span,
     TableBlock,
     TableRows,
 )
@@ -71,6 +71,8 @@ def build_docx(
     password: str | None = None,
     on_progress: Callable[[int, int], None] | None = None,
     strict: bool = False,
+    debug_pdf: str | BinaryIO | None = None,
+    layout_file: str | None = None,
 ) -> PageCounts:
     """Convert the given pages of document to output (a path or a writable
     binary stream); return the page counts. ocr controls OCR (see OcrMode).
@@ -81,17 +83,20 @@ def build_docx(
     called as pages are extracted (see layout.parallel.extract_contents).
 
     A page that fails in any step is logged as a warning, listed in the counts,
-    and kept as an image of itself; with strict it raises ConversionError."""
+    and kept as an image of itself; with strict it raises ConversionError.
+
+    debug_pdf and layout_file, if given, are where to write the layout that was
+    found, as a PDF and as JSON (see layout.debug)."""
     indexes = list(page_indexes)
     extracted = extract_contents(
         document, indexes, config, ocr, workers, source, password, on_progress, strict
     )
     sizes = [(c.width, c.height) for c in extracted if isinstance(c, PageContent)]
     size = sizes[0] if sizes else _DEFAULT_SIZE
-    failed: set[int] = set()
+    failures: dict[int, str] = {}
 
     def replace_page(position: int, reason: str) -> PageContent:
-        failed.add(position)
+        failures[position] = reason
         content = page_as_image(document, indexes[position], size, config)
         outcome = "left blank" if content.image is None else "kept as an image"
         _logger.warning("%s; it was %s.", page_failed(indexes[position], reason), outcome)
@@ -104,20 +109,29 @@ def build_docx(
     info = read_info(document)
     while True:
         try:
-            _write(contents, info, output, config)
+            sections = _write(contents, info, output, config)
             break
         except PageErrors as exc:
             # Pages share margins, fonts, and paragraphs that run from one to
             # the next, so the document is laid out again without the bad ones.
             for position, error in sorted(exc.errors.items()):
-                if strict or position in failed:
+                if strict or position in failures:
                     message = page_failed(indexes[position], describe(error))
                     raise ConversionError(f"{message}.") from error
                 contents[position] = replace_page(position, describe(error))
+    try:
+        if debug_pdf is not None:
+            write_debug_pdf(document, indexes, contents, sections, failures, debug_pdf)
+        if layout_file is not None:
+            write_layout_json(indexes, sections, layout_file)
+    except Exception as exc:
+        raise ConversionError(
+            f"The .docx was written, but not the debug output: {describe(exc)}"
+        ) from exc
     return PageCounts(
-        converted=len(contents) - len(failed),
+        converted=len(contents) - len(failures),
         ocr=sum(content.from_ocr for content in contents),
-        failed=tuple(indexes[position] for position in sorted(failed)),
+        failed=tuple(indexes[position] for position in sorted(failures)),
     )
 
 
@@ -189,13 +203,14 @@ def _table_blocks(blocks: list[Block]) -> Iterator[TableBlock]:
 
 def _write(
     contents: list[PageContent], info: DocumentInfo, output: str | BinaryIO, config: LayoutConfig
-) -> None:
-    """Lay the pages out and write them to output, or raise PageErrors and write
-    nothing."""
+) -> list[Section]:
+    """Lay the pages out, write them to output, and return the layout; or raise
+    PageErrors and write nothing."""
     body = _body_font(contents)
     sections = _layout(contents, body.size, config)
     setup = DocumentSetup(body=body, font_classes=_font_classes(contents), info=info)
     render(sections, setup, output, config)
+    return sections
 
 
 def _layout(contents: list[PageContent], body_size: float, config: LayoutConfig) -> list[Section]:
@@ -257,6 +272,10 @@ def _layout_run(
     right_gap = max(0.0, min((e.right_gap for e in found), default=DEFAULT_MARGIN))
     left, right_gap = widen_to_running(left, right_gap, contents[0].width, running, config)
     pages = _each_page(lambda c: layout_page(c, left, c.width - right_gap, config), bodies)
+    for page, found_running in zip(pages, running, strict=True):
+        if found_running is not None:
+            page.header_end = found_running.header_end
+            page.footer_end = found_running.footer_end
 
     sections = []
     for plan in plan_sections(running, extents, config):
@@ -337,19 +356,11 @@ def _place_footers(frames: list[PageFrame], height: float) -> tuple[float, float
     return distance, distance + tallest
 
 
-def _all_spans(content: PageContent) -> Iterator[Span]:
-    """Every span on the page, including the text inside table cells."""
-    yield from content.spans
-    for table in content.tables:
-        for cell in table.all_cells():
-            yield from cell.spans
-
-
 def _body_font(contents: list[PageContent]) -> BodyFont:
     """The font family and size that cover the most text."""
     weights: Counter[tuple[str, float]] = Counter()
     for content in contents:
-        for span in _all_spans(content):
+        for span in content.all_spans():
             if not span.font.is_symbol:
                 weights[(span.font.family, round(span.size * 2) / 2)] += len(span.text)
     if not weights:
@@ -361,7 +372,7 @@ def _body_font(contents: list[PageContent]) -> BodyFont:
 def _font_classes(contents: list[PageContent]) -> dict[str, str]:
     classes: dict[str, str] = {}
     for content in contents:
-        for span in _all_spans(content):
+        for span in content.all_spans():
             if not span.font.is_symbol:
                 classes.setdefault(span.font.family, span.font.font_class)
     return classes
