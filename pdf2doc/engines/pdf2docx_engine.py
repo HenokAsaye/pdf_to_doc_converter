@@ -43,7 +43,10 @@ class Pdf2DocxEngine:
                 # start/end range, not the page list we always pass, so this
                 # engine ignores job.workers and converts in one process.
                 converter.convert(
-                    job.output, pages=list(job.pages), ignore_page_error=not job.strict
+                    job.output,
+                    pages=list(job.pages),
+                    ignore_page_error=not job.strict,
+                    delete_end_line_hyphen=job.config.join_hyphenated,
                 )
             for index in job.pages:
                 if not converter.pages[index].finalized:
