@@ -19,6 +19,7 @@ from pdf2doc.layout.analyze import (
     bottom_margin,
     find_running,
     header_footer,
+    join_hyphenated,
     layout_page,
     page_edges,
     page_extent,
@@ -227,6 +228,8 @@ def _layout(contents: list[PageContent], body_size: float, config: LayoutConfig)
         start += len(run)
     if errors:
         raise PageErrors(errors)
+    if config.join_hyphenated:
+        join_hyphenated(sections, config)
     return sections
 
 
