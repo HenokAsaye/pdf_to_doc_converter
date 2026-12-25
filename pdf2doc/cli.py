@@ -9,7 +9,7 @@ import sys
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from typing import TextIO
+from typing import Any, TextIO
 
 import pymupdf
 from tqdm import tqdm
@@ -18,7 +18,9 @@ from pdf2doc import __version__
 from pdf2doc.api import ConversionError, convert, extract_tables
 from pdf2doc.batch import BatchItem, plan_batch
 from pdf2doc.engines import DEFAULT_ENGINE, engine_names, get_engine
+from pdf2doc.errors import count_from_one
 from pdf2doc.layout import OcrMode, TableRows, check_language
+from pdf2doc.page_list import parse_page_list
 from pdf2doc.table_output import format_table, write_csv
 from pdf2doc.validation import (
     ValidationError,
@@ -47,6 +49,13 @@ def _worker_count(value: str) -> int:
 def _language(value: str) -> str:
     try:
         return check_language(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from None
+
+
+def _page_list(value: str) -> list[range]:
+    try:
+        return parse_page_list(value)
     except ValueError as exc:
         raise argparse.ArgumentTypeError(str(exc)) from None
 
@@ -184,14 +193,27 @@ def build_table_parser() -> argparse.ArgumentParser:
 def _add_reading_options(parser: argparse.ArgumentParser) -> None:
     """Add the options for choosing and reading pages, which every command has."""
     parser.add_argument(
+        "--pages",
+        type=_page_list,
+        metavar="LIST",
+        help="Pages to read, as numbers and ranges such as 0,2,5-8. A range includes "
+        "both ends. Pages are counted from 0 unless --one-based is given. "
+        "Default: every page.",
+    )
+    parser.add_argument(
         "--start",
         type=int,
-        help="First page to read (0-based). Default: the first page.",
+        help="First page to read, instead of --pages. Default: the first page.",
     )
     parser.add_argument(
         "--end",
         type=int,
-        help="Page to stop before (0-based, exclusive). Default: the last page.",
+        help="Page to stop before, which is not read. Default: read to the last page.",
+    )
+    parser.add_argument(
+        "--one-based",
+        action="store_true",
+        help="Count pages from 1 in --pages, --start, and --end, and in messages.",
     )
     parser.add_argument(
         "--password",
@@ -233,21 +255,47 @@ def main(argv: list[str] | None = None) -> int:
 
     arguments = sys.argv[1:] if argv is None else argv
     if arguments[:1] == [_TABLE_COMMAND]:
-        return _run_table(build_table_parser().parse_args(arguments[1:]))
+        return _run_table(arguments[1:])
     return _run_convert(arguments)
 
 
-def _run_table(args: argparse.Namespace) -> int:
-    """Print the tables of one PDF or write them as CSV; return the exit code."""
+def _check_page_options(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    """Stop with a usage error if the options for choosing pages make no sense."""
+    if args.pages is not None and (args.start is not None or args.end is not None):
+        parser.error("--pages cannot be combined with --start or --end")
+    given = [args.start, args.end, *(numbers.start for numbers in args.pages or [])]
+    lowest = 1 if args.one_based else 0
+    if any(number is not None and number < lowest for number in given):
+        parser.error(f"page numbers start at {lowest}{' with --one-based' if lowest else ''}")
+
+
+def _page_arguments(args: argparse.Namespace) -> dict[str, Any]:
+    """The chosen pages as arguments of convert and extract_tables, which count
+    from 0."""
+    first = 1 if args.one_based else 0
+    if args.pages is not None:
+        # Not a list, which a mistyped range such as 1-1000000000 would make huge.
+        return {"pages": (number - first for numbers in args.pages for number in numbers)}
+    return {
+        "start": None if args.start is None else args.start - first,
+        "end": None if args.end is None else args.end - first,
+    }
+
+
+def _run_table(argv: list[str]) -> int:
+    """Print the tables of the PDF named by argv or write them as CSV; return the
+    exit code."""
+    parser = build_table_parser()
+    args = parser.parse_args(argv)
+    _check_page_options(parser, args)
     bars = sys.stderr.isatty()
     progress = _Progress(f"'{args.input}'", bars, announce=False)
     try:
         validate_input_path(args.input)
-        with _warnings("pdf2doc: ", bars):
+        with _warnings("pdf2doc: ", bars, args.one_based):
             tables = extract_tables(
                 args.input,
-                args.start,
-                args.end,
+                **_page_arguments(args),
                 password=args.password,
                 ocr=args.ocr,
                 lang=args.lang,
@@ -260,7 +308,8 @@ def _run_table(args: argparse.Namespace) -> int:
         progress.close()
         _output_tables(tables, args)
     except (ValidationError, ConversionError, OSError) as exc:
-        _report(f"pdf2doc: {exc}", sys.stderr, _RED, _color_enabled(sys.stderr), bars)
+        message = _message(exc, args.one_based)
+        _report(f"pdf2doc: {message}", sys.stderr, _RED, _color_enabled(sys.stderr), bars)
         return 1
     finally:
         progress.close()
@@ -283,6 +332,7 @@ def _run_convert(argv: list[str]) -> int:
     """Convert the PDFs named by argv; return the exit code."""
     parser = build_parser()
     args = parser.parse_intermixed_args(argv)
+    _check_page_options(parser, args)
     batch = len(args.inputs) > 1 or os.path.isdir(args.inputs[0])
     if batch and args.output is not None:
         parser.error("--output names a single file; use --out-dir for several PDFs or a folder")
@@ -309,11 +359,12 @@ def _run_convert(argv: list[str]) -> int:
         started = time.perf_counter()
         name = f"{item.source}: " if batch and item.problem is None else ""
         try:
-            with _warnings(f"pdf2doc: {name}", bars):
+            with _warnings(f"pdf2doc: {name}", bars, args.one_based):
                 summary = _convert(item, args, progress)
         except (ValidationError, ConversionError, OSError) as exc:
             failed += 1
-            _report(f"pdf2doc: {name}{exc}", sys.stderr, _RED, err_color, bars)
+            message = _message(exc, args.one_based)
+            _report(f"pdf2doc: {name}{message}", sys.stderr, _RED, err_color, bars)
         else:
             if args.verbose:
                 summary += f" ({time.perf_counter() - started:.1f}s)"
@@ -346,8 +397,7 @@ def _convert(item: BatchItem, args: argparse.Namespace, progress: _Progress) -> 
     result = convert(
         item.source,
         output,
-        start=args.start,
-        end=args.end,
+        **_page_arguments(args),
         password=args.password,
         engine=args.engine,
         ocr=args.ocr,
@@ -366,6 +416,11 @@ def _convert(item: BatchItem, args: argparse.Namespace, progress: _Progress) -> 
     )
 
 
+def _message(text: object, one_based: bool) -> str:
+    """text for the user, with page numbers counted the way they gave them."""
+    return count_from_one(str(text)) if one_based else str(text)
+
+
 class _WarningHandler(logging.Handler):
     """Passes each logged message to write."""
 
@@ -378,11 +433,15 @@ class _WarningHandler(logging.Handler):
 
 
 @contextmanager
-def _warnings(prefix: str, bars: bool) -> Iterator[None]:
+def _warnings(prefix: str, bars: bool, one_based: bool) -> Iterator[None]:
     """Print the warnings pdf2doc logs, such as a page that failed, to standard
     error, clear of the progress bar."""
     logger = logging.getLogger("pdf2doc")
-    handler = _WarningHandler(lambda text: _report(f"{prefix}{text}", sys.stderr, bars=bars))
+
+    def write(text: str) -> None:
+        _report(f"{prefix}{_message(text, one_based)}", sys.stderr, bars=bars)
+
+    handler = _WarningHandler(write)
     propagate = logger.propagate
     logger.addHandler(handler)
     logger.propagate = False
