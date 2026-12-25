@@ -212,6 +212,12 @@ def _add_reading_options(parser: argparse.ArgumentParser) -> None:
         help="Languages OCR reads, as Tesseract codes joined by '+', such as "
         "'amh' or 'eng+fra' (default: eng). Each needs its Tesseract language pack.",
     )
+    parser.add_argument(
+        "--join-hyphenated",
+        action="store_true",
+        help="Rejoin words split with a hyphen at the end of a line, such as 'conver-' "
+        "and 'sion'. Hyphens that belong to the word, as in 'well-known', are kept.",
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -249,6 +255,7 @@ def _run_table(args: argparse.Namespace) -> int:
                 on_progress=progress,
                 strict=args.strict,
                 borderless=args.borderless,
+                join_hyphenated=args.join_hyphenated,
             )
         progress.close()
         _output_tables(tables, args)
@@ -349,6 +356,7 @@ def _convert(item: BatchItem, args: argparse.Namespace, progress: _Progress) -> 
         on_progress=progress,
         strict=args.strict,
         debug_pdf=debug_pdf,
+        join_hyphenated=args.join_hyphenated,
     )
     debug = f" Debug PDF: '{debug_pdf}'." if debug_pdf is not None else ""
     failed = f", {len(result.failed_pages)} failed" if result.failed_pages else ""
