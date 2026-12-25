@@ -8,6 +8,12 @@ include breaking changes.
 ## [Unreleased]
 
 ### Added
+- `--join-hyphenated`, or `join_hyphenated=True` in Python, rejoins words split
+  with a hyphen at the end of a line ("conver-" + "sion") and keeps hyphens that
+  belong to the word ("well-known"), judging by the rest of the document and a word
+  list. `Converter` takes pdf2docx's `delete_end_line_hyphen` for it. It is off by
+  default. With or without it, a line that ends with a Unicode hyphen (U+2010) no
+  longer gets a space after it.
 - `--debug` also writes `debug_<name>.pdf`, a copy of the PDF with the text spans,
   rows, paragraphs, columns, tables, rules, pictures, headers, and footers that
   were found drawn over each page, to see why a page converts badly. In Python,
