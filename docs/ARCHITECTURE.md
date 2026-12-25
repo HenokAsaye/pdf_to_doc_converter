@@ -47,8 +47,8 @@ goes straight to `layout/` instead of through an engine.
   holding the open document, the page indexes, the output, the original
   source and password, the `LayoutConfig`, the worker-process count, an
   `on_progress` callback, and whether a failed page stops the conversion
-  (`strict`). The CLI's `--engine` choices come from this
-  registry.
+  (`strict`), and where to write debug output. The CLI's `--engine` choices come
+  from this registry.
 - **`layout/`** is the default engine: pdf2doc's own layout reconstruction.
   Most contributions land here.
 
@@ -120,6 +120,17 @@ A `ConversionError` raised during extraction means that the problem is not the
 page's, such as OCR that is not installed, and it always stops the conversion.
 For a fault in one page, raise any other exception.
 
+### Debug output
+
+`layout/debug.py` draws the layout over a copy of the PDF's pages (`--debug`), or
+writes it as JSON. It gets the `PageContent`s and `Section`s that the `.docx` was
+made from, after the last page that failed was replaced, so it shows what was
+really used. When you add a new kind of block, draw it there too.
+
+Two things in the model are there for it: `PageContent.turn`, since OCR may have
+turned the page, and `PageLayout.continued`, since a paragraph joined over a page
+break holds rows of both pages.
+
 ### Module map
 
 | Module | Responsibility |
@@ -127,6 +138,7 @@ For a fault in one page, raise any other exception.
 | `layout/model.py` | Every data type passed between steps, plus measurements of how Word lays out text (`DESCENT`, `CELL_PADDING`, ...). |
 | `layout/config.py` | `LayoutConfig`: every tuning threshold, documented. |
 | `layout/parallel.py` | Extracts pages, optionally in worker processes that each reopen the PDF, for long documents. |
+| `layout/debug.py` | The detected layout drawn over the pages, or as JSON. |
 | `layout/fonts.py` | PDF font name → Word font family, bold/italic, icon and symbol fonts. |
 | `layout/geometry.py` | Small shared geometry helpers. |
 | `layout/extract/text.py` | Text spans, split where links, marks, or spacing change; markers for icon-only links; rotated and vertical text as separate lines. |
@@ -134,7 +146,7 @@ For a fault in one page, raise any other exception.
 | `layout/extract/marks.py` | Strike-through and highlighting, told apart from rules, cell shading, and boxes by ending where the text does. |
 | `layout/extract/drawings.py` | Horizontal rules, underlines, the strokes that outline tables (with the line each draws), and the filled rectangles that shade cells. |
 | `layout/extract/tables.py` | Tables drawn with lines: grid, merged cells, the text in each cell, the line along each side, shading, and tables inside cells. |
-| `layout/extract/rotation.py` | Turns pages with a `/Rotate` setting to how they are displayed, so no other module has to handle page rotation. |
+| `layout/extract/rotation.py` | Turns pages with a `/Rotate` setting to how they are displayed, so no other module has to handle page rotation. Also copies pages for the debug PDF. |
 | `layout/extract/diagnostics.py` | Keeps MuPDF from printing its own errors. |
 | `layout/extract/images.py` | Raster images, embedded as stored when Word shows those bytes as the PDF does, and the image of a whole page that stands in for one that failed. |
 | `layout/extract/redraw.py` | Draws one image by itself, for those Word would show differently: turned, flipped, transparent, in other color spaces, or very large. |
@@ -171,6 +183,7 @@ For a fault in one page, raise any other exception.
   imports from `analyze`.
 - Every step may use `model`, `config`, `fonts`, and `geometry`.
 - Only `pipeline.py` imports all three steps.
+- `debug.py` is not a step. It draws with PyMuPDF, and only `pipeline.py` uses it.
 - `extract` is the only step that reads the PDF (PyMuPDF), and `render` is the
   only step that writes Word (python-docx). That is what lets `analyze` be
   unit-tested with plain dataclasses.
