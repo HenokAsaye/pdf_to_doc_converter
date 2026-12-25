@@ -13,7 +13,15 @@ from docx.oxml.ns import qn
 from docx.shared import Pt, RGBColor
 
 from pdf2doc.layout.config import LayoutConfig
-from pdf2doc.layout.model import SCRIPT_SCALE, BodyFont, FloatingPicture, Paragraph, Row, Span
+from pdf2doc.layout.model import (
+    HYPHENS,
+    SCRIPT_SCALE,
+    BodyFont,
+    FloatingPicture,
+    Paragraph,
+    Row,
+    Span,
+)
 from pdf2doc.layout.render.graphics import render_floating
 from pdf2doc.layout.render.oxml import (
     bottom_border,
@@ -80,6 +88,8 @@ class _Piece:
     separator: str
     text: str
     span: Span
+    ends_word: bool = True
+    """False if a hyphen after the text, or at its end, goes on into the next row."""
 
 
 def render_paragraph(container, block: Paragraph, body: BodyFont, config: LayoutConfig) -> None:
@@ -150,7 +160,8 @@ def _pieces(rows: list[Row], body: BodyFont, config: LayoutConfig):
                 yield piece.separator, _separator_style(before, span, family), link
             yield from floats
             floats = []
-            yield piece.text, _style(span, families[id(span)]), span.link
+            if piece.text:
+                yield piece.text, _style(span, families[id(span)]), span.link
             previous = piece
         yield from floats
 
@@ -169,7 +180,9 @@ def plain_text(rows: list[Row], config: LayoutConfig) -> str:
 def _row_pieces(row: Row, previous: _Piece | None, config: LayoutConfig) -> Iterator[_Piece]:
     """The row's text, span by span, with the spaces and tabs that the PDF
     expressed only as gaps between spans. previous is the last piece of the
-    paragraph's rows above, or None if there is none."""
+    paragraph's rows above, or None if there is none. The last piece has no text
+    if it was only the hyphen of a word that the next row joins."""
+    visible = [span for span in row.segments[-1].spans if span.text.strip()]
     for seg_index, segment in enumerate(row.segments):
         for span_index, span in enumerate(segment.spans):
             text = span.text
@@ -185,10 +198,14 @@ def _row_pieces(row: Row, previous: _Piece | None, config: LayoutConfig) -> Iter
                 if span_index == 0 and seg_index > 0:
                     separator = "\t"
                 elif span_index == 0:
-                    separator = "" if previous.text.endswith(("-", " ")) else " "
+                    is_open = not previous.ends_word or previous.text.endswith(" ")
+                    separator = "" if is_open else " "
                 elif _needs_space(previous, span, text, config):
                     separator = " "
-            previous = _Piece(separator, text, span)
+            is_split = text.endswith(tuple(HYPHENS))
+            if is_split and row.joins_next and span is visible[-1]:
+                text = text[:-1]
+            previous = _Piece(separator, text, span, ends_word=not is_split)
             yield previous
 
 
@@ -209,8 +226,7 @@ def _row_families(row: Row, body: BodyFont) -> dict[int, str]:
 def _needs_space(previous: _Piece, span: Span, text: str, config: LayoutConfig) -> bool:
     if previous.text.endswith((" ", "\t")) or text.startswith(" "):
         return False
-    before = previous.span
-    return span.x0 - before.x1 > config.word_gap * min(before.size, span.size)
+    return span.is_apart_from(previous.span, config.word_gap)
 
 
 def _separator_style(previous: Span, span: Span, family: str) -> _Style:

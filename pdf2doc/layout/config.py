@@ -122,6 +122,15 @@ class LayoutConfig:
     indent_tolerance: float = 2.5
     """Allowed variation of the left edge of a paragraph's wrapped lines."""
 
+    # Words split across lines
+    join_hyphenated: bool = False
+    """Whether to take out the hyphen of a word split at the end of a line, and
+    keep those that belong to the word. Set by the `join_hyphenated` argument of
+    convert() and the --join-hyphenated flag."""
+    word_list: str | None = None
+    """Path of a UTF-8 text file with one word per line, which join_hyphenated
+    uses to tell the two apart. None uses /usr/share/dict/words if it exists."""
+
     # Alignment
     edge_tolerance: float = 3.0
     """Text ending this close to the right margin ends at the margin."""

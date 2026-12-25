@@ -81,6 +81,7 @@ pdf2doc.convert("scan.pdf", "scan.docx", ocr="force")  # OCR (needs Tesseract)
 pdf2doc.convert("scan.pdf", "scan.docx", lang="eng+fra")  # OCR languages
 pdf2doc.convert("long.pdf", "long.docx", workers=4)  # convert pages in parallel
 pdf2doc.convert("big.pdf", on_progress=lambda done, total: print(done, "/", total))
+pdf2doc.convert("report.pdf", join_hyphenated=True)  # "conver-" + "sion" -> "conversion"
 pdf2doc.convert("report.pdf", strict=True)  # raise if any page cannot be converted
 ```
 
@@ -159,10 +160,35 @@ table inside a cell is part of that cell's text, with tabs between its cells.
 
 Tables without borders are found from how their text lines up, which is less
 certain, so they are left out unless you pass `borderless=True`. The page,
-`password`, `ocr`, `lang`, `workers`, `config`, `on_progress`, and `strict`
-arguments work as in `convert`; a page that cannot be read has its tables left
+`password`, `ocr`, `lang`, `workers`, `config`, `on_progress`, `strict`, and
+`join_hyphenated` arguments work as in `convert`; a page that cannot be read has its tables left
 out, with a logged warning. On the command line, use
 [`pdf2doc table`](#tables-as-text-or-csv).
+
+### Words split at line ends
+
+A PDF may split a word over two lines with a hyphen. That hyphen is kept by
+default, so the text stays as it is in the PDF, but once the text is edited it ends
+up in the middle of a line: "conver-sion". With `join_hyphenated=True`, or
+`--join-hyphenated` on the command line, the word becomes "conversion" again, while
+"well-known" keeps its hyphen even if a line ends there. Lines may then break at
+other places than in the PDF.
+
+The two are told apart by how the rest of the document writes the word, and then by
+a word list. On Linux and macOS that is `/usr/share/dict/words`, if it is installed
+(`sudo apt install wamerican` on Debian and Ubuntu). For another list, such as one
+for another language, give a UTF-8 text file with one word per line:
+
+```python
+from pdf2doc import LayoutConfig, convert
+
+config = LayoutConfig(word_list="/usr/share/dict/french")
+convert("rapport.pdf", join_hyphenated=True, config=config)
+```
+
+Without a word list, some words that have a hyphen of their own lose it, such as
+"decision-making", if the document does not use them, or their parts, elsewhere.
+Words split between two paragraphs, columns, or table cells are not joined.
 
 ### Seeing the detected layout
 
@@ -207,7 +233,8 @@ cv.close()
 `Converter.convert` accepts pdf2docx's `multi_processing` and `cpu_count`
 keywords, converting the pages in `cpu_count` worker processes (every core
 when `cpu_count` is 0). It also accepts `ignore_page_error`, which is `True` by
-default as in pdf2docx; `False` is the same as `strict=True`. `convert` returns a
+default as in pdf2docx; `False` is the same as `strict=True`, and
+`delete_end_line_hyphen`, which is the same as `join_hyphenated`. `convert` returns a
 `ConversionResult` with `output_path`, `pages_converted`, `native_pages`,
 `ocr_pages`, and `failed_pages`.
 
@@ -221,7 +248,7 @@ cv.close()
 ```
 
 As in pdf2docx, it includes tables without borders only with
-`extract_stream_table=True`. It also accepts the three keywords above.
+`extract_stream_table=True`. It also accepts the keywords above.
 
 `Converter.debug_page(i, docx_filename, debug_pdf, layout_file)` converts page `i`
 and draws the layout found on it over the page, by default in `debug_report.pdf`
@@ -242,6 +269,7 @@ pdf2doc input.pdf --ocr force           # OCR every page (needs Tesseract)
 pdf2doc input.pdf --lang amh            # OCR in Amharic (default: eng)
 pdf2doc input.pdf --workers 4           # convert pages in 4 processes
 pdf2doc input.pdf --engine pdf2docx     # use the pdf2docx engine (see below)
+pdf2doc input.pdf --join-hyphenated     # rejoin words split at line ends
 pdf2doc input.pdf --strict              # fail if any page cannot be converted
 pdf2doc input.pdf --debug               # also show the detected layout in a PDF
 pdf2doc input.pdf --quiet               # only errors, warnings, final summary
@@ -282,7 +310,8 @@ Tables | 5      | 3
 With `--csv`, the files are named after the PDF (`report-table-1.csv`,
 `report-table-2.csv`, and so on) and written as UTF-8. If one of them exists,
 nothing is written unless you pass `--force`. `--start`, `--end`, `--password`,
-`--ocr`, `--lang`, `--workers`, and `--strict` work as for a conversion. The exit
+`--ocr`, `--lang`, `--join-hyphenated`, `--workers`, and `--strict` work as for a
+conversion. The exit
 code is 0 even if the PDF has no tables, and 1 if it cannot be read.
 
 To convert the PDFs in a folder named `table`, write it as `./table`.
