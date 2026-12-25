@@ -25,7 +25,8 @@ class ConversionJob:
     """The PDF's path or raw bytes, for engines that need to reopen it."""
     password: str | None = None
     config: LayoutConfig = DEFAULT_CONFIG
-    """Thresholds for the layout engine; other engines may ignore them."""
+    """Options and thresholds for the layout engine. Other engines may ignore them,
+    except join_hyphenated."""
     ocr: OcrMode = OcrMode.AUTO
     """OCR mode for scanned or image-only pages; engines without OCR ignore it."""
     workers: int = 1
