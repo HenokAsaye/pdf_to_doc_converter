@@ -1,4 +1,5 @@
-"""Run the layout steps: extract → analyze → paginate → render."""
+"""Run the layout steps: extract → analyze → paginate → render, to a .docx or
+to the text of the tables."""
 
 from __future__ import annotations
 
@@ -31,7 +32,9 @@ from pdf2doc.layout.config import DEFAULT_CONFIG, LayoutConfig
 from pdf2doc.layout.extract import OcrMode, page_as_image, read_info
 from pdf2doc.layout.model import (
     DEFAULT_EDGE_DISTANCE,
+    Block,
     BodyFont,
+    ColumnsBlock,
     DocumentInfo,
     DocumentSetup,
     Margins,
@@ -42,9 +45,11 @@ from pdf2doc.layout.model import (
     PageLayout,
     Section,
     Span,
+    TableBlock,
+    TableRows,
 )
 from pdf2doc.layout.parallel import extract_contents
-from pdf2doc.layout.render import render
+from pdf2doc.layout.render import render, table_rows
 
 _DEFAULT_BODY = BodyFont(family="Calibri", size=11.0)
 _DEFAULT_SIZE = (612.0, 792.0)
@@ -114,6 +119,72 @@ def build_docx(
         ocr=sum(content.from_ocr for content in contents),
         failed=tuple(indexes[position] for position in sorted(failed)),
     )
+
+
+def read_tables(
+    document: pymupdf.Document,
+    page_indexes: Sequence[int],
+    config: LayoutConfig = DEFAULT_CONFIG,
+    ocr: OcrMode = OcrMode.AUTO,
+    workers: int = 1,
+    source: str | bytes | None = None,
+    password: str | None = None,
+    on_progress: Callable[[int, int], None] | None = None,
+    strict: bool = False,
+    borderless: bool = False,
+) -> list[TableRows]:
+    """The text of the tables build_docx would write for the given pages, in
+    order. Tables without borders are left out unless borderless is set. The
+    other arguments are those of build_docx.
+
+    A page that fails is logged as a warning and its tables are left out; with
+    strict it raises ConversionError."""
+    indexes = list(page_indexes)
+    extracted = extract_contents(
+        document, indexes, config, ocr, workers, source, password, on_progress, strict
+    )
+    pages: dict[int, PageContent] = {}
+    for index, content in zip(indexes, extracted, strict=True):
+        if isinstance(content, PageFailure):
+            _warn_tables_left_out(index, content.reason)
+        else:
+            pages[index] = content
+    while pages:
+        contents = list(pages.values())
+        try:
+            sections = _layout(contents, _body_font(contents).size, config)
+        except PageErrors as exc:
+            # As in build_docx, the rest is laid out again without the bad pages.
+            remaining = list(pages)
+            for position, error in sorted(exc.errors.items()):
+                index = remaining[position]
+                if strict:
+                    raise ConversionError(f"{page_failed(index, describe(error))}.") from error
+                _warn_tables_left_out(index, describe(error))
+                del pages[index]
+            continue
+        return [
+            table_rows(block, config)
+            for section in sections
+            for page in section.pages
+            for block in _table_blocks(page.blocks)
+            if block.bordered or borderless
+        ]
+    return []
+
+
+def _warn_tables_left_out(index: int, reason: str) -> None:
+    _logger.warning("%s; its tables were left out.", page_failed(index, reason))
+
+
+def _table_blocks(blocks: list[Block]) -> Iterator[TableBlock]:
+    """The tables among blocks, including those inside columns."""
+    for block in blocks:
+        if isinstance(block, TableBlock):
+            yield block
+        elif isinstance(block, ColumnsBlock):
+            for column in block.columns:
+                yield from _table_blocks(column.blocks)
 
 
 def _write(
