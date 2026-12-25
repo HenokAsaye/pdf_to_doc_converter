@@ -22,6 +22,11 @@ body:
     attributes:
       label: Sample PDF
       description: Attach a PDF that shows the problem, if you can. Only share files you are allowed to, and remove anything personal first.
+  - type: textarea
+    id: debug
+    attributes:
+      label: Debug PDF
+      description: If the layout is wrong, run `pdf2doc report.pdf --debug` and attach the `debug_report.pdf` it writes, or a screenshot of the page that went wrong. It shows what pdf2doc found on each page. It also contains the pages themselves, so the same care applies as for the sample PDF.
   - type: input
     id: version
     attributes:

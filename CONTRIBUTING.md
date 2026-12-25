@@ -47,6 +47,26 @@ ones, so your results can differ from CI's.
 6. **Open a pull request** against `main`, link the issue (`Closes #123`), and
    fill in the template.
 
+## Find out why a page converts badly
+
+```bash
+uv run pdf2doc input.pdf --debug   # writes input.docx and debug_input.pdf
+```
+
+`debug_input.pdf` shows the layout the engine found, drawn over each page: text
+spans, rows, paragraphs, columns, tables, rules, pictures, headers, and footers.
+The panel beside the page lists the blocks in reading order. Each kind is a layer
+that a PDF reader can hide. Look for the first thing that is wrong:
+
+- **Spans, rules, or pictures** are wrong or missing: look in `layout/extract/`.
+- **Rows, paragraphs, columns, or their order** are wrong: look in
+  `layout/analyze/`.
+- **Everything is right**, but the `.docx` is not: look in `layout/render/`.
+
+Tables with borders are found in `extract/`, and those without in `analyze/`. For
+the exact numbers, such as indents and spacing, call `pdf2doc.convert` with
+`layout_file="layout.json"`.
+
 ## Conventions
 
 - **Formatting and lint**: ruff, configured in `pyproject.toml`. The
@@ -66,8 +86,9 @@ ones, so your results can differ from CI's.
 ## Reporting bugs
 
 Use the bug report template. A PDF that reproduces the problem helps most.
-Only attach PDFs you are allowed to share, and remove anything personal
-first.
+If the layout is wrong, attach the debug PDF from `pdf2doc input.pdf --debug`
+too. It contains the original pages, so for both files: only attach PDFs you are
+allowed to share, and remove anything personal first.
 
 ## Code of conduct
 

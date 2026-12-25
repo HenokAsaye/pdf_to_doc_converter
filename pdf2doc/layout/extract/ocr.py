@@ -72,6 +72,8 @@ class RecognizedPage:
     """Whether Tesseract read the text, rather than it being in the PDF."""
     has_stamps: bool = False
     """Whether spans include the scan's stamps, which are otherwise left out."""
+    turn: int = 0
+    """Degrees the page was turned clockwise to make its text upright."""
 
 
 class OcrMode(str, Enum):
@@ -332,6 +334,7 @@ def recognize_page(
         kept + crops,
         from_ocr=True,
         has_stamps=bool(turn),
+        turn=turn,
     )
 
 

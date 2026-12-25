@@ -196,9 +196,19 @@ class PageContent:
     rotated: list[RotatedLine] = field(default_factory=list)
     from_ocr: bool = False
     """Whether the text was read from the page's image by OCR."""
+    turn: int = 0
+    """Degrees the page was turned clockwise to make the text OCR read upright.
+    Everything here is placed on the turned page."""
     image: Picture | None = None
     """The whole page as one picture, set instead of the rest when the page could
     not be converted."""
+
+    def all_spans(self) -> Iterator[Span]:
+        """Every span of upright text, and those inside table cells."""
+        yield from self.spans
+        for table in self.tables:
+            for cell in table.all_cells():
+                yield from cell.spans
 
 
 TableRows: TypeAlias = list[list[str | None]]
@@ -430,6 +440,13 @@ class PageLayout:
     image: Picture | None = None
     """The whole page as one picture, when it could not be converted; blocks is
     then empty."""
+    header_end: float = 0.0
+    """How far the page's header reaches down from its top; 0 without one."""
+    footer_end: float = 0.0
+    """How far the page's footer reaches up from its bottom; 0 without one."""
+    continued: Paragraph | None = None
+    """The end of a paragraph that starts on the page before. That paragraph
+    holds these rows too, and blocks leaves them out."""
 
 
 # Document

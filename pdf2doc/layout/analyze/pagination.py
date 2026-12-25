@@ -99,3 +99,4 @@ def _join_continuation(
     if continues(head, tail.rows[0], right, config, check_pitch=False):
         head.rows.extend(tail.rows)
         following.blocks.pop(0)
+        following.continued = tail

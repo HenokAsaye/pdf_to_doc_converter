@@ -309,3 +309,27 @@ def test_folder_named_table_can_still_be_converted(valid_pdf, tmp_path, monkeypa
 
     assert main(["./table"]) == 0
     assert _outputs(tmp_path) == ["table/a.docx"]
+
+
+def test_debug_writes_an_annotated_pdf_beside_the_docx(valid_pdf, tmp_path, capsys):
+    out = tmp_path / "converted"
+
+    exit_code = main([valid_pdf, "--out-dir", str(out), "--debug"])
+
+    assert exit_code == 0
+    assert sorted(path.name for path in out.iterdir()) == ["debug_valid.pdf", "valid.docx"]
+    assert f"Debug PDF: '{out / 'debug_valid.pdf'}'." in capsys.readouterr().out
+
+
+def test_debug_keeps_an_existing_debug_pdf_without_force(valid_pdf, tmp_path, capsys):
+    existing = tmp_path / "debug_out.pdf"
+    existing.write_text("already here")
+    arguments = [valid_pdf, "-o", str(tmp_path / "out.docx"), "--debug"]
+
+    assert main(arguments) == 1
+    assert "debug_out.pdf" in capsys.readouterr().err
+    assert existing.read_text() == "already here"
+    assert _outputs(tmp_path) == []
+
+    assert main([*arguments, "--force"]) == 0
+    assert existing.read_bytes().startswith(b"%PDF")

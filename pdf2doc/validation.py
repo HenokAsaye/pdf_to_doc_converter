@@ -34,6 +34,13 @@ def default_output_path(input_path: str) -> str:
     return f"{root}.docx"
 
 
+def default_debug_path(path: str) -> str:
+    """Derive the path of the debug PDF that goes with a PDF or .docx: same
+    folder and base name, with debug_ in front as pdf2docx names it."""
+    folder, name = os.path.split(path)
+    return os.path.join(folder, f"debug_{os.path.splitext(name)[0]}.pdf")
+
+
 def check_overwrite(output_path: str, force: bool) -> None:
     """Raise ValidationError if output_path already exists and force is
     False."""

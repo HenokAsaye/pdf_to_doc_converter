@@ -5,6 +5,7 @@ import io
 import os
 from pathlib import Path
 
+import pymupdf
 import pytest
 from docx import Document
 
@@ -71,6 +72,7 @@ def test_signatures_match_pdf2docx():
     assert names(parse) == names(pdf2docx.parse)
     assert names(Converter.convert, True) == names(pdf2docx.Converter.convert, True)
     assert names(Converter.extract_tables, True) == names(pdf2docx.Converter.extract_tables, True)
+    assert names(Converter.debug_page, True) == names(pdf2docx.Converter.debug_page, True)
     assert names(Converter.__init__, True) == names(pdf2docx.Converter.__init__, True)
 
 
@@ -112,3 +114,30 @@ def test_extract_tables_takes_pdf2docx_options(tmp_path):
 
     assert converter.extract_tables(0, None, [0]) == []
     assert len(converter.extract_tables(extract_stream_table=True, ignore_page_error=False)) == 1
+
+
+def test_debug_page_converts_one_page_and_names_the_debug_pdf_as_pdf2docx_does(
+    multi_page_pdf, tmp_path
+):
+    result = Converter(multi_page_pdf).debug_page(1)
+
+    assert result.output_path == str(tmp_path / "multi.docx")
+    assert result.pages_converted == 1
+    with pymupdf.open(tmp_path / "debug_multi.pdf") as debug:
+        assert len(debug) == 1
+        assert "Page 2 content" in debug[0].get_text()
+
+
+def test_debug_page_takes_pdf2docx_positional_arguments(valid_pdf, tmp_path):
+    names = ("out.docx", "debug.pdf", "layout.json")
+
+    Converter(valid_pdf).debug_page(0, *(str(tmp_path / name) for name in names))
+
+    assert all((tmp_path / name).exists() for name in names)
+
+
+def test_debug_page_of_a_stream_needs_a_path_for_the_debug_pdf(valid_pdf, tmp_path):
+    converter = Converter(stream=Path(valid_pdf).read_bytes())
+
+    with pytest.raises(ValueError, match="debug_pdf is required"):
+        converter.debug_page(0, tmp_path / "out.docx")
