@@ -15,15 +15,18 @@ import pymupdf
 from tqdm import tqdm
 
 from pdf2doc import __version__
-from pdf2doc.api import ConversionError, convert
+from pdf2doc.api import ConversionError, convert, extract_tables
 from pdf2doc.batch import BatchItem, plan_batch
 from pdf2doc.engines import DEFAULT_ENGINE, engine_names, get_engine
-from pdf2doc.layout import OcrMode, check_language
-from pdf2doc.validation import ValidationError, check_overwrite
+from pdf2doc.layout import OcrMode, TableRows, check_language
+from pdf2doc.table_output import format_table, write_csv
+from pdf2doc.validation import ValidationError, check_overwrite, validate_input_path
 
 _RESET = "\x1b[0m"
 _GREEN = "\x1b[32m"
 _RED = "\x1b[31m"
+
+_TABLE_COMMAND = "table"
 
 
 def _worker_count(value: str) -> int:
@@ -48,6 +51,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="pdf2doc",
         description="Convert PDF files to Word (.docx) documents.",
+        epilog=f"To print a PDF's tables or save them as CSV instead, use "
+        f"'%(prog)s {_TABLE_COMMAND}'; see '%(prog)s {_TABLE_COMMAND} --help'.",
     )
     parser.add_argument(
         "inputs",
@@ -73,35 +78,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Also convert PDFs in the subfolders of the given folders. With "
         "--out-dir, the subfolders are recreated there.",
     )
-    parser.add_argument(
-        "--start",
-        type=int,
-        help="First page to convert (0-based). Default: the first page.",
-    )
-    parser.add_argument(
-        "--end",
-        type=int,
-        help="Page to stop before (0-based, exclusive). Default: the last page.",
-    )
-    parser.add_argument(
-        "--password",
-        help="Password of an encrypted PDF.",
-    )
-    parser.add_argument(
-        "--ocr",
-        choices=[mode.value for mode in OcrMode],
-        default=OcrMode.AUTO.value,
-        help="Read scanned or image-only pages as text with OCR: 'auto' (default) "
-        "only on scanned pages, 'force' on every page, 'off' never. "
-        "Needs the 'ocr' extra and Tesseract installed.",
-    )
-    parser.add_argument(
-        "--lang",
-        type=_language,
-        metavar="LANGS",
-        help="Languages OCR reads, as Tesseract codes joined by '+', such as "
-        "'amh' or 'eng+fra' (default: eng). Each needs its Tesseract language pack.",
-    )
+    _add_reading_options(parser)
     parser.add_argument(
         "--force",
         action="store_true",
@@ -151,17 +128,140 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def build_table_parser() -> argparse.ArgumentParser:
+    """Build the argument parser of the table command."""
+    parser = argparse.ArgumentParser(
+        prog=f"pdf2doc {_TABLE_COMMAND}",
+        description="Print the tables in a PDF, or save them as CSV files.",
+    )
+    parser.add_argument("input", help="PDF file to read tables from.")
+    parser.add_argument(
+        "--csv",
+        metavar="DIR",
+        help="Write each table to a CSV file in this folder, created if missing, "
+        "instead of printing it. The files are named after the PDF: "
+        "report-table-1.csv, report-table-2.csv, and so on.",
+    )
+    parser.add_argument(
+        "--borderless",
+        action="store_true",
+        help="Also find tables without borders, from how their text lines up.",
+    )
+    _add_reading_options(parser)
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Overwrite CSV files that already exist.",
+    )
+    parser.add_argument(
+        "--workers",
+        type=_worker_count,
+        default=1,
+        metavar="N",
+        help="Read pages in N worker processes (default: 1). More workers speed "
+        "up long documents; the tables are identical.",
+    )
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="Fail if any page cannot be read. By default its tables are left out, with a warning.",
+    )
+    return parser
+
+
+def _add_reading_options(parser: argparse.ArgumentParser) -> None:
+    """Add the options for choosing and reading pages, which every command has."""
+    parser.add_argument(
+        "--start",
+        type=int,
+        help="First page to read (0-based). Default: the first page.",
+    )
+    parser.add_argument(
+        "--end",
+        type=int,
+        help="Page to stop before (0-based, exclusive). Default: the last page.",
+    )
+    parser.add_argument(
+        "--password",
+        help="Password of an encrypted PDF.",
+    )
+    parser.add_argument(
+        "--ocr",
+        choices=[mode.value for mode in OcrMode],
+        default=OcrMode.AUTO.value,
+        help="Read scanned or image-only pages as text with OCR: 'auto' (default) "
+        "only on scanned pages, 'force' on every page, 'off' never. "
+        "Needs the 'ocr' extra and Tesseract installed.",
+    )
+    parser.add_argument(
+        "--lang",
+        type=_language,
+        metavar="LANGS",
+        help="Languages OCR reads, as Tesseract codes joined by '+', such as "
+        "'amh' or 'eng+fra' (default: eng). Each needs its Tesseract language pack.",
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run the command-line interface.
 
-    Returns a process exit code: 0 when every PDF was converted, 1 when any
-    failed.
+    Returns a process exit code: 0 when every PDF was converted, or its tables
+    were read, and 1 when any failed.
     """
     # MuPDF writes some of its own diagnostics straight to the real stderr file
     # descriptor, bypassing Python; left on, they garble the progress bar.
     pymupdf.TOOLS.mupdf_display_errors(False)
     pymupdf.TOOLS.mupdf_display_warnings(False)
 
+    arguments = sys.argv[1:] if argv is None else argv
+    if arguments[:1] == [_TABLE_COMMAND]:
+        return _run_table(build_table_parser().parse_args(arguments[1:]))
+    return _run_convert(arguments)
+
+
+def _run_table(args: argparse.Namespace) -> int:
+    """Print the tables of one PDF or write them as CSV; return the exit code."""
+    bars = sys.stderr.isatty()
+    progress = _Progress(f"'{args.input}'", bars, announce=False)
+    try:
+        validate_input_path(args.input)
+        with _warnings("pdf2doc: ", bars):
+            tables = extract_tables(
+                args.input,
+                args.start,
+                args.end,
+                password=args.password,
+                ocr=args.ocr,
+                lang=args.lang,
+                workers=args.workers,
+                on_progress=progress,
+                strict=args.strict,
+                borderless=args.borderless,
+            )
+        progress.close()
+        _output_tables(tables, args)
+    except (ValidationError, ConversionError, OSError) as exc:
+        _report(f"pdf2doc: {exc}", sys.stderr, _RED, _color_enabled(sys.stderr), bars)
+        return 1
+    finally:
+        progress.close()
+    return 0
+
+
+def _output_tables(tables: list[TableRows], args: argparse.Namespace) -> None:
+    if not tables:
+        _report(f"No tables found in '{args.input}'.", sys.stderr)
+    elif args.csv is not None:
+        name = os.path.splitext(os.path.basename(args.input))[0]
+        for path in write_csv(tables, args.csv, name, args.force):
+            _report(f"Wrote '{path}'.", sys.stdout, _GREEN, _color_enabled(sys.stdout))
+    else:
+        blocks = [f"Table {n}\n{format_table(rows)}" for n, rows in enumerate(tables, start=1)]
+        _report("\n\n".join(blocks), sys.stdout)
+
+
+def _run_convert(argv: list[str]) -> int:
+    """Convert the PDFs named by argv; return the exit code."""
     parser = build_parser()
     args = parser.parse_intermixed_args(argv)
     batch = len(args.inputs) > 1 or os.path.isdir(args.inputs[0])
