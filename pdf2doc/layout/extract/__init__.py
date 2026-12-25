@@ -25,7 +25,7 @@ from pdf2doc.layout.extract.ocr import (
     read_scan,
     recognize_page,
 )
-from pdf2doc.layout.extract.rotation import as_displayed
+from pdf2doc.layout.extract.rotation import as_displayed, page_copies
 from pdf2doc.layout.extract.scan import Scan, find_scan
 from pdf2doc.layout.extract.tables import (
     contains_rule,
@@ -44,7 +44,7 @@ from pdf2doc.layout.extract.text import (
 from pdf2doc.layout.geometry import Box, Placed, box_of, contains, contains_center
 from pdf2doc.layout.model import PageContent, RotatedLine, Span, TableBox
 
-__all__ = ["OcrMode", "check_language", "extract_page", "page_as_image", "read_info"]
+__all__ = ["OcrMode", "check_language", "extract_page", "page_as_image", "page_copies", "read_info"]
 
 
 def extract_page(
@@ -126,6 +126,7 @@ def _extract(
         tables=tables,
         rotated=rotated,
         from_ocr=recognized is not None and recognized.from_ocr,
+        turn=0 if recognized is None else recognized.turn,
     )
 
 
