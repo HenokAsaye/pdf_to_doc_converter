@@ -20,7 +20,12 @@ from pdf2doc.batch import BatchItem, plan_batch
 from pdf2doc.engines import DEFAULT_ENGINE, engine_names, get_engine
 from pdf2doc.layout import OcrMode, TableRows, check_language
 from pdf2doc.table_output import format_table, write_csv
-from pdf2doc.validation import ValidationError, check_overwrite, validate_input_path
+from pdf2doc.validation import (
+    ValidationError,
+    check_overwrite,
+    default_debug_path,
+    validate_input_path,
+)
 
 _RESET = "\x1b[0m"
 _GREEN = "\x1b[32m"
@@ -98,6 +103,13 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Fail a PDF if any of its pages cannot be converted, and write no "
         "output for it. By default the page is kept as an image, with a warning.",
+    )
+    parser.add_argument(
+        "--debug",
+        action="store_true",
+        help="Also write a copy of the PDF with the text, rows, paragraphs, tables, "
+        "rules, and pictures that were found drawn over each page, to see why a page "
+        "converts badly. It goes beside the .docx, named debug_<name>.pdf.",
     )
     engines = "; ".join(f"'{name}' {get_engine(name).description}" for name in engine_names())
     parser.add_argument(
@@ -318,7 +330,9 @@ def _convert(item: BatchItem, args: argparse.Namespace, progress: _Progress) -> 
     if item.problem is not None:
         raise ValidationError(item.problem)
     output = item.output if args.output is None else args.output
-    check_overwrite(output, args.force)
+    debug_pdf = default_debug_path(output) if args.debug else None
+    for path in filter(None, (output, debug_pdf)):
+        check_overwrite(path, args.force)
     if args.out_dir is not None:
         os.makedirs(os.path.dirname(output) or os.curdir, exist_ok=True)
 
@@ -334,11 +348,13 @@ def _convert(item: BatchItem, args: argparse.Namespace, progress: _Progress) -> 
         workers=args.workers,
         on_progress=progress,
         strict=args.strict,
+        debug_pdf=debug_pdf,
     )
+    debug = f" Debug PDF: '{debug_pdf}'." if debug_pdf is not None else ""
     failed = f", {len(result.failed_pages)} failed" if result.failed_pages else ""
     return (
         f"Converted {result.pages_converted} page(s) to '{result.output_path}': "
-        f"{result.native_pages} native, {result.ocr_pages} via OCR{failed}."
+        f"{result.native_pages} native, {result.ocr_pages} via OCR{failed}.{debug}"
     )
 
 
