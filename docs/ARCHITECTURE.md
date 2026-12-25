@@ -21,20 +21,26 @@ engines/ registry ──► the selected Engine
                         └── pdf2docx_engine.py (optional extra)
 ```
 
+Reading tables (`pdf2doc table`, `pdf2doc.extract_tables`, and
+`Converter.extract_tables`) takes the same path through `api.extract_tables`, but
+goes straight to `layout/` instead of through an engine.
+
 - **`cli.py`** parses arguments, converts each planned PDF with `api.convert`,
   and prints results. It carries on after a PDF fails and contains no conversion
   logic. It shows progress with `on_progress` (see below) and colors output
-  itself; neither is part of the conversion.
+  itself; neither is part of the conversion. `pdf2doc table` has its own parser
+  and calls `api.extract_tables`.
+- **`table_output.py`** formats extracted tables as plain text or CSV files.
 - **`batch.py`** turns the files and folders on the command line into a list of
   PDFs, each with its output path or the reason it cannot be converted. It checks
   paths with `validation.py` and never opens a PDF.
-- **`api.py`** is the public Python API (`pdf2doc.convert`). It accepts a PDF
-  path, bytes, or binary stream and a `.docx` path or binary stream. It opens
-  the PDF, unlocks it with the password, and resolves `start`/`end` or `pages`
+- **`api.py`** is the public Python API (`pdf2doc.convert` and
+  `pdf2doc.extract_tables`). It accepts a PDF path, bytes, or binary stream and
+  a `.docx` path or binary stream. It opens the PDF, unlocks it with the password, and resolves `start`/`end` or `pages`
   into a list of page indexes. Problems the user can act on raise
   `ConversionError`; invalid arguments raise `TypeError` or `ValueError`.
 - **`compat.py`** provides `Converter` and `parse` with pdf2docx's argument
-  names and order, as thin wrappers around `api.convert`. Keep them in step
+  names and order, as thin wrappers around `api.py`. Keep them in step
   with pdf2docx; `tests/integration/test_compat.py` compares the signatures.
 - **`engines/`** maps engine names to implementations of the `Engine`
   protocol in `engines/base.py`. An engine receives one `ConversionJob`
@@ -47,7 +53,8 @@ engines/ registry ──► the selected Engine
   Most contributions land here.
 
 Everything exported from `pdf2doc/__init__.py` is public API: `convert`,
-`Converter`, `parse`, `ConversionResult`, `ConversionError`, `LayoutConfig`.
+`extract_tables`, `Converter`, `parse`, `ConversionResult`, `ConversionError`,
+`LayoutConfig`.
 Changing how these behave is a breaking change for library users.
 
 ## The layout engine
@@ -76,6 +83,9 @@ PDF page ──extract──► PageContent ──analyze──► PageLayout �
    paragraphs the PDF split across pages;
 5. **render** all sections into one `.docx`, one Word section each.
 
+`build_docx` runs all five steps. `read_tables` runs the first four, so that it
+finds the same tables, and then renders only the text of their cells.
+
 ### Headers and footers
 
 `analyze/running.py` reads each page inward from its top and bottom edges and
@@ -97,8 +107,8 @@ text, because not every exception can be sent back from a worker process.
 Analysis and rendering try every page, then raise `PageErrors` with the ones
 that failed, and nothing is saved. `pipeline.py` handles both the same way: it
 replaces the page's `PageContent` with one that holds only an image of the page
-(`page_as_image`), logs a warning, and lays the document out again. Starting
-over is needed because pages share margins, fonts, and paragraphs that run from
+(`page_as_image`), logs a warning, and lays the document out again. `read_tables` leaves the page
+out instead. Starting over is needed because pages share margins, fonts, and paragraphs that run from
 one page to the next; it is safe because analysis does not change the
 `PageContent` it reads. Keep it that way.
 
@@ -149,6 +159,7 @@ For a fault in one page, raise any other exception.
 | `layout/render/headers.py` | Word headers and footers, linked to the section before when they are the same. |
 | `layout/render/text.py` | Paragraphs, runs, and hyperlinks. |
 | `layout/render/table.py` | Tables with or without borders, each cell's lines and shading, tables inside cells, and columns as a one-row table without borders. |
+| `layout/render/cell_text.py` | The text of a table's cells as rows of strings, for `extract_tables`. |
 | `layout/render/spacer.py` | Empty paragraphs that hold the space above a table, keep Word from joining two tables, and end a cell that ends with a table. |
 | `layout/render/graphics.py` | Pictures (inline, or floating at their PDF position), the image of a failed page, and standalone rules. |
 | `layout/render/rotated.py` | Rotated and vertical text, in a one-cell table with a text direction. |
