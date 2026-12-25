@@ -37,6 +37,11 @@ class ConversionJob:
     strict: bool = False
     """Whether a page that cannot be converted stops the conversion, instead of
     being reported in PageCounts.failed."""
+    debug_pdf: str | BinaryIO | None = None
+    """Where to write a PDF with the detected layout drawn over its pages."""
+    layout_file: str | None = None
+    """Where to write the detected layout as JSON. An engine that cannot write
+    these two raises ConversionError when either is given."""
 
 
 class Engine(Protocol):
