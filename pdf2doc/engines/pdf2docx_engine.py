@@ -20,6 +20,11 @@ class Pdf2DocxEngine:
     description = f"uses the pdf2docx library (install with: {INSTALL_HINT})"
 
     def convert(self, job: ConversionJob) -> PageCounts:
+        if job.debug_pdf is not None or job.layout_file is not None:
+            raise ConversionError(
+                "Debug output shows what the layout engine finds; "
+                "the 'pdf2docx' engine cannot write it."
+            )
         try:
             from pdf2docx import Converter
         except ImportError as exc:
