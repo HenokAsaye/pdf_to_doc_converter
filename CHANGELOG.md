@@ -8,6 +8,10 @@ include breaking changes.
 ## [Unreleased]
 
 ### Added
+- `--pages` on the command line takes page numbers and ranges, such as `0,2,5-8`.
+  With `--one-based`, pages are counted from 1 in `--pages`, `--start`, and
+  `--end`, and in errors and warnings. Errors about pages outside the document say
+  how many pages it has.
 - `--join-hyphenated`, or `join_hyphenated=True` in Python, rejoins words split
   with a hyphen at the end of a line ("conver-" + "sion") and keeps hyphens that
   belong to the word ("well-known"), judging by the rest of the document and a word
