@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import re
+
+_COUNTED_FROM_0 = re.compile(r"([0-9]+) \(counting from 0\)")
+
 
 class ConversionError(Exception):
     """Raised when a PDF cannot be converted to a Word document."""
@@ -25,7 +29,19 @@ def describe(error: Exception) -> str:
     return f"{name}: {message}" if message else name
 
 
+def page_number(index: int) -> str:
+    """Name a page in a message by its index, as the Python API takes it, so that
+    it can be passed back to convert the page alone."""
+    return f"{index} (counting from 0)"
+
+
+def count_from_one(message: str) -> str:
+    """message with every page_number in it counted from 1 instead, for users who
+    give page numbers that way. It works on the finished text, since messages also
+    come from the log and from worker processes."""
+    return _COUNTED_FROM_0.sub(lambda match: str(int(match[1]) + 1), message)
+
+
 def page_failed(index: int, reason: str) -> str:
-    """Say that a page could not be converted. index counts from 0, as it does
-    in every pdf2doc option, so it can be passed back to convert the page alone."""
-    return f"Page {index} (counting from 0) could not be converted ({reason})"
+    """Say that a page could not be converted."""
+    return f"Page {page_number(index)} could not be converted ({reason})"
