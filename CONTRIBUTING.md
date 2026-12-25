@@ -33,7 +33,9 @@ ones, so your results can differ from CI's.
      builds model objects with `tests/factories.py`.
    - Behaviour of a whole conversion: add an integration test in
      `tests/integration/` that builds its PDF with `tests/pdfs.py`.
-   - Never commit binary PDFs or `.docx` files; generate them in code.
+   - Never commit binary PDFs or `.docx` files; generate them in code. The only
+     exceptions are the two samples for users in `examples/`. To change those,
+     edit and run `examples/make_samples.py`.
 4. **Run the checks**:
    ```bash
    uv run pytest

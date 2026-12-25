@@ -67,6 +67,76 @@ To install the latest development version from source:
 pip install git+https://github.com/HenokAsaye/pdf_to_doc_converter.git
 ```
 
+## Try it
+
+The repository has two sample PDFs: `report.pdf`, whose page has real text, and
+`scan.pdf`, a scan of the same page. A short script converts both and shows what was
+in them before and after:
+
+```bash
+git clone https://github.com/HenokAsaye/pdf_to_doc_converter.git
+cd pdf_to_doc_converter
+pip install ".[ocr]"      # and Tesseract, as above, for the scan
+python examples/demo.py
+```
+
+```text
+report.pdf
+  Before: 169 words of text, 0 picture(s)
+  After:  169 words taken from the PDF, 1 table(s)
+  Saved:  .../examples/converted/report.docx
+
+scan.pdf
+  Before: 0 words of text, 1 picture(s)
+  After:  169 words read with OCR, 1 table(s)
+  Saved:  .../examples/converted/scan.docx
+
+OCR read 169 of the report's 169 words correctly.
+  Added:   '©', before 'Repair the greenhouse'
+  Added:   '©', before 'Add two raised'
+  Added:   '¢', before 'Share the seed'
+```
+
+Open each PDF beside its `.docx` to compare the layout. The three added characters
+are bullets that OCR misread; another version of Tesseract may read them
+differently.
+
+You can also download
+[report.pdf](https://github.com/HenokAsaye/pdf_to_doc_converter/raw/main/examples/report.pdf)
+and
+[scan.pdf](https://github.com/HenokAsaye/pdf_to_doc_converter/raw/main/examples/scan.pdf),
+and convert them yourself with `pdf2doc report.pdf scan.pdf`.
+
+### What to expect
+
+**A PDF with real text** keeps its words exactly, since they are copied and not
+recognized. The layout is rebuilt to look like the PDF, not to match it to the point:
+a line may break one word earlier or later, most of all when the PDF's font is not
+installed. Simple pages, such as letters, reports, and resumes, come out closest.
+Pages built from many text boxes, or with artwork behind the text, need the most
+cleaning up. See [Current limitations](#current-limitations).
+
+**A scan** depends on its quality. This is how many of the 169 words OCR read
+correctly when the sample page was scanned at other resolutions:
+
+| Resolution | Words read correctly |
+| --- | --- |
+| 150, 200, or 300 dpi | 169 (100%) |
+| 100 dpi | 166 (98%) |
+| 75 dpi | 114 (67%) |
+
+That is a clean page of printed English, read with Tesseract 5, so expect less from
+photos, faded or stained paper, small print, and other languages. Handwriting is
+mostly not readable. Always check names, numbers, and dates.
+
+Even when every word is right:
+
+- The text has one plain font, without bold, italics, or color.
+- Bullets may turn into characters such as "©" or "e", and lines under headings are
+  left out.
+- **The text of a table drawn with lines is mostly lost**, even in a sharp scan.
+  This is why the table in `scan.pdf` has none. Compare such pages with the scan.
+
 ## Python usage
 
 ```python
@@ -482,6 +552,9 @@ The layout engine is new. It does not yet handle:
   along it, so dashed and double lines become solid; a side drawn along less
   than half its length gets none, since Word draws a side whole or not at all.
   A table is found only if it holds some text.
+- **Tables with lines in a scan**: OCR misses most of the text between the lines,
+  so it is left out of the `.docx`, or parts of the table are kept as pictures.
+  Tables without lines are read.
 - **Text boxes and pictures under text**: a picture with text beside it
   floats at its PDF position, and the text wraps around it. A picture with
   text across it, and text boxes, are placed inline, in reading order.
