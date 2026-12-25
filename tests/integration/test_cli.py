@@ -8,6 +8,7 @@ import shutil
 import pytest
 
 from pdf2doc.cli import main
+from tests.samples import SAMPLES
 
 
 def test_main_success_exits_zero_and_reports_output(valid_pdf, tmp_path, capsys):
@@ -251,3 +252,60 @@ def test_main_default_output_has_no_color_codes_when_not_a_tty(valid_pdf, tmp_pa
     assert exit_code == 0
     assert "\x1b[" not in captured.out
     assert "\x1b[" not in captured.err
+
+
+def test_table_prints_each_table(tmp_path, capsys):
+    exit_code = main(["table", SAMPLES["table"](tmp_path)])
+
+    captured = capsys.readouterr()
+    assert exit_code == 0
+    assert captured.out == (
+        "Table 1\nMetric | Before | After\nPages  | 12     | 12\nTables | 5      | 3\n"
+    )
+    assert captured.err == ""
+    assert _outputs(tmp_path) == []
+
+
+def test_table_writes_csv_files_and_keeps_existing_ones(tmp_path, capsys):
+    pdf, folder = SAMPLES["table"](tmp_path), tmp_path / "csv"
+    path = folder / "table-table-1.csv"
+
+    assert main(["table", pdf, "--csv", str(folder)]) == 0
+    assert f"Wrote '{path}'." in capsys.readouterr().out
+    assert path.read_text(encoding="utf-8").splitlines()[1] == "Pages,12,12"
+
+    path.write_text("already here")
+    assert main(["table", pdf, "--csv", str(folder)]) == 1
+    assert "--force" in capsys.readouterr().err
+    assert path.read_text() == "already here"
+    assert main(["table", pdf, "--csv", str(folder), "--force"]) == 0
+    assert path.read_text(encoding="utf-8").startswith("Metric")
+
+
+def test_table_finds_tables_without_borders_on_request(tmp_path, capsys):
+    pdf = SAMPLES["borderless"](tmp_path)
+
+    assert main(["table", pdf]) == 0
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "No tables found" in captured.err
+
+    assert main(["table", pdf, "--borderless"]) == 0
+    assert "Hex nut" in capsys.readouterr().out
+
+
+def test_table_reports_a_pdf_it_cannot_read(tmp_path, corrupt_pdf, capsys):
+    assert main(["table", str(tmp_path / "missing.pdf")]) == 1
+    assert "not found" in capsys.readouterr().err
+
+    assert main(["table", corrupt_pdf]) == 1
+    assert "pdf2doc: Could not open" in capsys.readouterr().err
+
+
+def test_folder_named_table_can_still_be_converted(valid_pdf, tmp_path, monkeypatch):
+    (tmp_path / "table").mkdir()
+    shutil.copy(valid_pdf, tmp_path / "table" / "a.pdf")
+    monkeypatch.chdir(tmp_path)
+
+    assert main(["./table"]) == 0
+    assert _outputs(tmp_path) == ["table/a.docx"]
