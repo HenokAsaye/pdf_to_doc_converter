@@ -30,6 +30,9 @@ metadata, installs the wheel on Linux, macOS, and Windows (Python 3.10 and
 1. Update `__version__` in `pdf2doc/__init__.py`, for example to `0.2.0`.
 2. In `CHANGELOG.md`, move the entries under *Unreleased* into a new section
    for the version, with today's date, and update the links at the bottom.
+   In `README.md`, check that *Install* fits the new version. Until 0.2.0 is out it
+   tells users to install from GitHub; then make it `pip install "pdf2doc-layout[ocr]"`
+   and remove the warning about PyPI there and in *Troubleshooting*.
 3. Open a pull request with these two changes and merge it once CI passes.
 4. Optional dry run: in *Actions → Release*, choose *Run workflow* on `main`.
    It publishes to TestPyPI; check the result with
