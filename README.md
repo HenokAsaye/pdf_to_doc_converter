@@ -262,6 +262,8 @@ pdf2doc input.pdf                       # writes input.docx
 pdf2doc input.pdf -o output.docx        # choose the output path
 pdf2doc a.pdf b.pdf                     # convert several PDFs
 pdf2doc ./docs --out-dir ./converted    # convert every PDF in a folder
+pdf2doc input.pdf --pages 0,2,5-8       # convert only these pages, counted from 0
+pdf2doc input.pdf --pages 1,3 --one-based  # the first and third page
 pdf2doc input.pdf --start 0 --end 5     # convert only pages 0-4
 pdf2doc input.pdf --password SECRET     # open an encrypted PDF
 pdf2doc input.pdf --force               # overwrite an existing output file
@@ -290,6 +292,31 @@ each file naming it and its page count, and the time it took after. Output is
 in color when standard output or standard error is a terminal, unless the
 `NO_COLOR` environment variable is set (see [no-color.org](https://no-color.org/)).
 
+### Choosing pages
+
+`--pages` takes page numbers and ranges, separated by commas. A range includes both
+of its ends. The pages are converted in the PDF's order, each once:
+
+```bash
+pdf2doc report.pdf --pages 0,2,4               # the first, third, and fifth page
+pdf2doc report.pdf --pages 1,3,5 --one-based   # the same pages, counted from 1
+pdf2doc report.pdf --pages 10-12 --one-based   # pages 10, 11, and 12
+```
+
+Pages are counted from 0, as in Python, unless you add `--one-based`. It counts
+the PDF's pages, whatever number is printed on them. It also applies to `--start`
+and `--end`, and to the page numbers in errors and warnings, so you can use those
+as they are. The debug PDF always counts from 0, and says so.
+
+`--start` and `--end` choose one run of pages instead. The page at `--end` is not
+included, with or without `--one-based`.
+
+A page outside the document is an error, and nothing is written:
+
+```text
+pdf2doc: page 13 is out of range: the document has 12 pages.
+```
+
 ### Tables as text or CSV
 
 `pdf2doc table` reads the tables in one PDF without converting it:
@@ -309,10 +336,10 @@ Tables | 5      | 3
 
 With `--csv`, the files are named after the PDF (`report-table-1.csv`,
 `report-table-2.csv`, and so on) and written as UTF-8. If one of them exists,
-nothing is written unless you pass `--force`. `--start`, `--end`, `--password`,
-`--ocr`, `--lang`, `--join-hyphenated`, `--workers`, and `--strict` work as for a
-conversion. The exit
-code is 0 even if the PDF has no tables, and 1 if it cannot be read.
+nothing is written unless you pass `--force`. `--pages`, `--one-based`, `--start`,
+`--end`, `--password`, `--ocr`, `--lang`, `--join-hyphenated`, `--workers`, and
+`--strict` work as for a conversion. The exit code is 0 even if the PDF has no
+tables, and 1 if it cannot be read.
 
 To convert the PDFs in a folder named `table`, write it as `./table`.
 
@@ -374,7 +401,7 @@ The exit code is 0 when every PDF was converted and 1 when any failed. Errors go
 to standard error, so `2> errors.txt` collects them. A PDF whose `.docx` already
 exists counts as failed unless you pass `--force`. Two PDFs that would
 be written to the same `.docx` never overwrite each other: only the first is
-converted. The other options, such as `--password` and `--start`, apply to every
+converted. The other options, such as `--password` and `--pages`, apply to every
 PDF.
 
 ### Scanned PDFs (OCR)
