@@ -7,10 +7,13 @@ makes the two agree, so no other step has to know about page rotation.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 
 import pymupdf
+
+from pdf2doc.layout.extract.diagnostics import silent_mupdf
+from pdf2doc.layout.model import PageContent
 
 
 @contextmanager
@@ -24,9 +27,43 @@ def as_displayed(page: pymupdf.Page) -> Iterator[pymupdf.Page]:
         # Not every PyMuPDF version turns annotations along with the page, so
         # they become part of its content first.
         copy.bake()
-        _crop(copy[0])
-        copy[0].remove_rotation()
+        _apply_rotation(copy[0])
         yield copy[0]
+
+
+@contextmanager
+def page_copies(
+    document: pymupdf.Document, indexes: Sequence[int], contents: Sequence[PageContent]
+) -> Iterator[pymupdf.Document]:
+    """A document with a copy of each page at indexes, on which the coordinates
+    of its content in contents hold. A page that cannot be opened is blank."""
+    with silent_mupdf(), pymupdf.open("pdf", document.tobytes()) as copy:
+        readable = [index for index in indexes if _can_open(copy, index)]
+        copy.select(readable)
+        copy.bake()
+        for position, (index, content) in enumerate(zip(indexes, contents, strict=True)):
+            if index not in readable:
+                copy.new_page(position, width=content.width, height=content.height)
+                continue
+            page = copy[position]
+            page.set_rotation((page.rotation + content.turn) % 360)
+            _apply_rotation(page)
+        yield copy
+
+
+def _can_open(document: pymupdf.Document, index: int) -> bool:
+    try:
+        document.load_page(index)
+    except Exception:
+        return False
+    return True
+
+
+def _apply_rotation(page: pymupdf.Page) -> None:
+    """Write the page's rotation into its content, and make what a reader shows
+    of the page the whole page."""
+    _crop(page)
+    page.remove_rotation()
 
 
 def _single_page(page: pymupdf.Page) -> pymupdf.Document:
