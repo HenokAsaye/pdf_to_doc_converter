@@ -73,7 +73,7 @@ path = "pdf2doc/__init__.py"
 packages = ["pdf2doc"]
 
 [tool.hatch.build.targets.sdist]
-include = ["pdf2doc", "tests", "docs", "README.md", "CHANGELOG.md", "LICENSE"]
+include = ["pdf2doc", "tests", "docs", "examples", "README.md", "CHANGELOG.md", "LICENSE"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
