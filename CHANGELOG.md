@@ -8,6 +8,11 @@ include breaking changes.
 ## [Unreleased]
 
 ### Added
+- `--debug` also writes `debug_<name>.pdf`, a copy of the PDF with the text spans,
+  rows, paragraphs, columns, tables, rules, pictures, headers, and footers that
+  were found drawn over each page, to see why a page converts badly. In Python,
+  pass `debug_pdf` to `convert()`, and `layout_file` for the same layout as JSON.
+  `Converter.debug_page()` takes pdf2docx's arguments.
 - `pdf2doc.extract_tables()` returns the text of a PDF's tables as lists of rows,
   without writing a `.docx`, and `pdf2doc table` prints them or, with `--csv`,
   writes each to a CSV file. `Converter.extract_tables()` takes pdf2docx's
