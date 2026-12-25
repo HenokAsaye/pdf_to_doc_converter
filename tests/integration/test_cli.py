@@ -6,8 +6,10 @@ import re
 import shutil
 
 import pytest
+from docx import Document
 
 from pdf2doc.cli import main
+from tests.pdfs import build_damaged_pdf, build_pdf
 from tests.samples import SAMPLES
 
 
@@ -333,3 +335,111 @@ def test_debug_keeps_an_existing_debug_pdf_without_force(valid_pdf, tmp_path, ca
 
     assert main([*arguments, "--force"]) == 0
     assert existing.read_bytes().startswith(b"%PDF")
+
+
+@pytest.fixture
+def numbered_pdf(tmp_path) -> str:
+    """Six pages that say "Sheet 1" to "Sheet 6"."""
+    return build_pdf(
+        tmp_path,
+        lambda page, index: page.insert_text((72, 72 + 40 * index), f"Sheet {index + 1}"),
+        pages=6,
+        name="numbered.pdf",
+    )
+
+
+@pytest.mark.parametrize(
+    ("options", "sheets"),
+    [
+        (["--pages", "0,2,4"], [1, 3, 5]),
+        (["--pages", "1,3,5", "--one-based"], [1, 3, 5]),
+        (["--pages=1,3-4", "--one-based"], [1, 3, 4]),
+        (["--pages", "4,0-1,1"], [1, 2, 5]),
+        (["--start", "1", "--end", "3"], [2, 3]),
+        (["--start", "2", "--end", "4", "--one-based"], [2, 3]),
+        (["--start", "5", "--one-based"], [5, 6]),
+    ],
+)
+def test_pages_are_chosen_as_the_user_numbers_them(numbered_pdf, tmp_path, options, sheets):
+    output = tmp_path / "out.docx"
+
+    assert main([numbered_pdf, "-o", str(output), *options]) == 0
+
+    text = " ".join(p.text for p in Document(output).paragraphs)
+    assert [int(number) for number in re.findall(r"Sheet (\d)", text)] == sheets
+
+
+@pytest.mark.parametrize(
+    ("options", "message"),
+    [
+        (["--pages", "0,6"], "page 6 (counting from 0) is out of range: the document has 6 pages."),
+        (["--pages", "1,7", "--one-based"], "page 7 is out of range: the document has 6 pages."),
+        (["--pages", "1-99999999999", "--one-based"], "page 7 is out of range"),
+        (["--start", "8", "--one-based"], "start page 8 is out of range"),
+        (["--end", "9"], "end page 9 (counting from 0) is out of range"),
+        (["--start", "3", "--end", "3", "--one-based"], "start page 3 must be before end page 3"),
+    ],
+)
+def test_page_outside_the_document_is_named_as_the_user_gave_it(
+    numbered_pdf, tmp_path, capsys, options, message
+):
+    assert main([numbered_pdf, *options]) == 1
+
+    assert message in capsys.readouterr().err
+    assert _outputs(tmp_path) == []
+
+
+@pytest.mark.parametrize(
+    ("options", "message"),
+    [
+        (["--pages", "1,x"], "invalid page list '1,x'"),
+        (["--pages", "5-2"], "it ends before it starts"),
+        (["--pages", "1", "--end", "3"], "--pages cannot be combined with --start or --end"),
+        (["--pages", "0", "--one-based"], "page numbers start at 1 with --one-based"),
+        (["--start", "0", "--one-based"], "page numbers start at 1 with --one-based"),
+        (["--start", "-1"], "page numbers start at 0"),
+    ],
+)
+@pytest.mark.parametrize("command", [[], ["table"]])
+def test_page_options_that_make_no_sense_are_usage_errors(
+    numbered_pdf, capsys, command, options, message
+):
+    with pytest.raises(SystemExit) as exit_info:
+        main([*command, numbered_pdf, *options])
+
+    assert exit_info.value.code == 2
+    assert message in capsys.readouterr().err
+
+
+def test_every_pdf_of_a_batch_gets_the_chosen_pages(numbered_pdf, multi_page_pdf, tmp_path, capsys):
+    options = ["--out-dir", str(tmp_path / "out"), "--pages", "1,3", "--one-based"]
+
+    assert main([numbered_pdf, multi_page_pdf, *options]) == 0
+    assert capsys.readouterr().out.count("Converted 2 page(s)") == 2
+
+
+def test_failed_page_is_counted_from_one_on_request(tmp_path, capsys):
+    pdf = build_damaged_pdf(tmp_path)
+
+    assert main([pdf, "--one-based"]) == 0
+    assert capsys.readouterr().err.startswith("pdf2doc: Page 2 could not be converted")
+
+    assert main([pdf, "--one-based", "--strict", "--force"]) == 1
+    assert capsys.readouterr().err.startswith("pdf2doc: Page 2 could not be converted")
+
+
+def test_table_reads_the_chosen_pages(tmp_path, capsys):
+    def draw(page, index):
+        for x in (72, 200, 300):
+            page.draw_line((x, 100), (x, 130))
+        for y in (100, 130):
+            page.draw_line((72, y), (300, y))
+        page.insert_text((78, 118), f"Sheet {index + 1}")
+
+    pdf = build_pdf(tmp_path, draw, pages=3)
+
+    assert main(["table", pdf, "--pages", "1,3", "--one-based"]) == 0
+    assert re.findall(r"Sheet \d", capsys.readouterr().out) == ["Sheet 1", "Sheet 3"]
+
+    assert main(["table", pdf, "--pages", "4", "--one-based"]) == 1
+    assert "page 4 is out of range: the document has 3 pages." in capsys.readouterr().err

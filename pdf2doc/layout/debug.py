@@ -13,7 +13,7 @@ from typing import Any, BinaryIO
 
 import pymupdf
 
-from pdf2doc.errors import page_failed
+from pdf2doc.errors import page_failed, page_number
 from pdf2doc.layout.extract import page_copies
 from pdf2doc.layout.geometry import Box, box_of, expand, union
 from pdf2doc.layout.model import (
@@ -113,7 +113,7 @@ def _status(index: int, content: PageContent, failure: str | None) -> str:
         return page_failed(index, failure)
     source = "read by OCR" if content.from_ocr else "text from the PDF"
     turned = f", turned {content.turn} degrees" if content.turn else ""
-    return f"Page {index} (counting from 0), {source}{turned}"
+    return f"Page {page_number(index)}, {source}{turned}"
 
 
 class _Drawing:

@@ -12,7 +12,7 @@ from typing import BinaryIO, TypeAlias
 import pymupdf
 
 from pdf2doc.engines import DEFAULT_ENGINE, ConversionJob, get_engine
-from pdf2doc.errors import ConversionError
+from pdf2doc.errors import ConversionError, page_number
 from pdf2doc.layout import (
     DEFAULT_CONFIG,
     LayoutConfig,
@@ -349,31 +349,31 @@ def _select_pages(
         _validate_page_range(start, end, total_pages)
         return list(range(start or 0, total_pages if end is None else end))
 
-    selected = sorted(set(pages))
+    selected = set()
+    for page in pages:
+        if not 0 <= page < total_pages:
+            raise ConversionError(_out_of_range("page", page, total_pages))
+        selected.add(page)
     if not selected:
         raise ConversionError("pages is empty; give at least one page index.")
-    for page in selected:
-        if not 0 <= page < total_pages:
-            raise ConversionError(
-                f"page {page} is out of range for this {total_pages}-page document."
-            )
-    return selected
+    return sorted(selected)
 
 
 def _validate_page_range(start: int | None, end: int | None, total_pages: int) -> None:
-    if start is not None and start < 0:
-        raise ConversionError(f"start page {start} must be 0 or greater.")
-
-    if start is not None and start >= total_pages:
+    first = start if start is not None else 0
+    if not 0 <= first < total_pages:
+        raise ConversionError(_out_of_range("start page", first, total_pages))
+    if end is None:
+        return
+    if end > total_pages:
+        raise ConversionError(_out_of_range("end page", end, total_pages))
+    if end <= first:
         raise ConversionError(
-            f"start page {start} is out of range for this {total_pages}-page document."
+            f"start page {page_number(first)} must be before end page {page_number(end)}, "
+            "which is not included."
         )
 
-    if end is not None and end > total_pages:
-        raise ConversionError(
-            f"end page {end} exceeds this document's length ({total_pages} pages)."
-        )
 
-    effective_start = start if start is not None else 0
-    if end is not None and end <= effective_start:
-        raise ConversionError(f"start page {effective_start} must be before end page {end}.")
+def _out_of_range(name: str, page: int, total_pages: int) -> str:
+    count = "1 page" if total_pages == 1 else f"{total_pages} pages"
+    return f"{name} {page_number(page)} is out of range: the document has {count}."
