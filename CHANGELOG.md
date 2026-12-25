@@ -8,6 +8,9 @@ include breaking changes.
 ## [Unreleased]
 
 ### Added
+- Guides for the command line, Python, scanned PDFs, and limitations, in `docs/`. The
+  README is shorter: it takes a new user from installing pdf2doc to a first
+  conversion, and says what works well and what does not.
 - Sample PDFs in `examples/`, one with real text and one scanned, and
   `examples/demo.py`, which converts both and shows them before and after. The
   README says what quality to expect, with measured OCR accuracy.

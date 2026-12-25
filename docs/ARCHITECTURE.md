@@ -262,6 +262,10 @@ named constants in `model.py`.
 | `tests/integration/test_examples.py` | Runs `examples/demo.py` on the sample PDFs for users, with and without Tesseract. |
 | `tests/integration/test_snapshots.py` | Converts each document in `tests/samples.py` and compares a readable description of the result with `tests/snapshots/`. |
 
+`tests/unit/test_docs.py` checks that the guides link to places that exist and use
+options that exist. The README is for new users, so keep it short, and put details in
+the guides: `COMMAND_LINE.md`, `PYTHON.md`, `SCANS.md`, and `LIMITATIONS.md`.
+
 When a change alters the output on purpose, run `pytest --update-snapshots`
 and commit the updated snapshots, so the change is visible in review. To
 cover a new kind of layout, add a builder to `tests/samples.py`.
