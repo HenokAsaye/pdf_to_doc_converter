@@ -8,6 +8,7 @@ from itertools import pairwise
 from pdf2doc.layout.analyze.borderless import find_borderless_tables
 from pdf2doc.layout.analyze.columns import ColumnContent, split_columns
 from pdf2doc.layout.analyze.floats import float_pictures
+from pdf2doc.layout.analyze.hyphens import join_hyphenated
 from pdf2doc.layout.analyze.pagination import Extent, bottom_margin, page_extent, paginate
 from pdf2doc.layout.analyze.paragraphs import build_paragraphs
 from pdf2doc.layout.analyze.rows import build_rows
@@ -45,6 +46,7 @@ __all__ = [
     "bottom_margin",
     "find_running",
     "header_footer",
+    "join_hyphenated",
     "layout_page",
     "page_edges",
     "page_extent",
