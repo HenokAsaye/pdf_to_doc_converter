@@ -91,6 +91,7 @@ def convert(
     strict: bool = False,
     debug_pdf: PdfTarget | None = None,
     layout_file: str | os.PathLike[str] | None = None,
+    join_hyphenated: bool = False,
 ) -> ConversionResult:
     """Convert a PDF to a Word (.docx) document.
 
@@ -133,6 +134,12 @@ def convert(
     converts as it does. layout_file, a path, gets the same layout as JSON, whose
     contents may change between versions. Only the layout engine can write them.
 
+    join_hyphenated takes out the hyphen of a word split at the end of a line, so
+    that "conver-" and "sion" become "conversion", but keeps one that belongs to
+    the word, as in "well-known". The rest of the document and a word list (see
+    LayoutConfig.word_list) tell them apart. The pdf2docx engine takes out every
+    hyphen that a small letter follows.
+
     Raises ConversionError if the PDF cannot be opened or converted, the
     password is missing or wrong, the pages are out of range, the engine is
     unknown or unavailable, or OCR is needed but Tesseract or one of the
@@ -140,7 +147,7 @@ def convert(
     for invalid arguments.
     """
     selected = get_engine(engine)
-    ocr_mode, config = _reading_options(ocr, lang, workers, config)
+    ocr_mode, config = _reading_options(ocr, lang, workers, join_hyphenated, config)
     _check_page_arguments(start, end, pages)
     pdf = _load(source)
     output = _output(target, pdf)
@@ -185,6 +192,7 @@ def extract_tables(
     on_progress: Callable[[int, int], None] | None = None,
     strict: bool = False,
     borderless: bool = False,
+    join_hyphenated: bool = False,
 ) -> list[TableRows]:
     """Return the text of each table in a PDF, without writing a .docx.
 
@@ -204,7 +212,7 @@ def extract_tables(
     With strict, it raises ConversionError instead. Other errors are raised as
     in convert.
     """
-    ocr_mode, config = _reading_options(ocr, lang, workers, config)
+    ocr_mode, config = _reading_options(ocr, lang, workers, join_hyphenated, config)
     _check_page_arguments(start, end, pages)
     pdf = _load(source)
 
@@ -224,15 +232,19 @@ def extract_tables(
 
 
 def _reading_options(
-    ocr: str, lang: str | None, workers: int, config: LayoutConfig
+    ocr: str, lang: str | None, workers: int, join_hyphenated: bool, config: LayoutConfig
 ) -> tuple[OcrMode, LayoutConfig]:
     """Check the options for reading pages. Return the OCR mode, and config with
-    lang applied."""
+    lang and join_hyphenated applied."""
     mode = _ocr_mode(ocr)
     if lang is not None:
         config = replace(config, ocr_language=check_language(lang))
     if workers < 1:
         raise ValueError(f"workers must be 1 or greater, not {workers}.")
+    if join_hyphenated:
+        config = replace(config, join_hyphenated=True)
+    if config.word_list is not None and not os.path.isfile(config.word_list):
+        raise ConversionError(f"Word list not found: '{config.word_list}'.")
     return mode, config
 
 
