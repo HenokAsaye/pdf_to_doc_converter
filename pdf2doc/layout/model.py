@@ -28,6 +28,8 @@ RULE_LINE = 1.0
 """Line height of the empty paragraph that carries a standalone rule."""
 DEFAULT_EDGE_DISTANCE = 18.0
 """Distance from the page's edge to a header or footer the PDF does not have."""
+HYPHENS = "-\u2010"
+"""Characters that can split a word at the end of a line."""
 
 
 # Extraction
@@ -70,6 +72,11 @@ class Span:
     @property
     def center_y(self) -> float:
         return (self.y0 + self.y1) / 2
+
+    def is_apart_from(self, previous: Span, word_gap: float) -> bool:
+        """Whether the gap after previous, on the same line, is a space. word_gap
+        is the narrowest one (x font size)."""
+        return self.x0 - previous.x1 > word_gap * min(previous.size, self.size)
 
 
 @dataclass
@@ -269,6 +276,9 @@ class Row:
     floats: list[FloatingPicture] = field(default_factory=list)
     """Pictures anchored where this row starts: the row is the first line of
     text beside them."""
+    joins_next: bool = False
+    """Whether the row ends with a hyphen that only splits a word, which is left
+    out so that the word is whole again with the next row."""
 
     @property
     def x0(self) -> float:
