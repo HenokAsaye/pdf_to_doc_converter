@@ -60,6 +60,7 @@ class Converter:
         multi_processing: bool = False,
         cpu_count: int = 0,
         ignore_page_error: bool = True,
+        delete_end_line_hyphen: bool = False,
     ) -> ConversionResult:
         """Write the PDF as .docx to docx_filename (a path or a binary
         stream). Choose pages with start/end (0-based, end exclusive) or with
@@ -69,7 +70,9 @@ class Converter:
         the pages are converted in cpu_count worker processes, or every
         available core when cpu_count is 0. ignore_page_error mirrors it too:
         set it to False to raise ConversionError when a page cannot be converted,
-        instead of keeping that page as an image."""
+        instead of keeping that page as an image. delete_end_line_hyphen rejoins
+        words split at the end of a line; unlike pdf2docx, it keeps hyphens that
+        belong to the word."""
         if pages is not None:
             start, end = None, None
         return convert(
@@ -83,6 +86,7 @@ class Converter:
             workers=_workers(multi_processing, cpu_count),
             config=self._config,
             strict=not ignore_page_error,
+            join_hyphenated=delete_end_line_hyphen,
         )
 
     def extract_tables(
@@ -95,13 +99,14 @@ class Converter:
         cpu_count: int = 0,
         ignore_page_error: bool = True,
         extract_stream_table: bool = False,
+        delete_end_line_hyphen: bool = False,
     ) -> list[TableRows]:
         """Return the text of each table as a list of rows, without writing a
         .docx. Choose pages as in convert.
 
         As in pdf2docx, tables without borders are left out unless
         extract_stream_table is set, and slots covered by a merged cell are
-        None. multi_processing, cpu_count, and ignore_page_error work as in
+        None. The other options work as in
         convert, except that a page that cannot be read has its tables left out.
         The layout engine reads the tables, whichever engine convert uses."""
         if pages is not None:
@@ -116,6 +121,7 @@ class Converter:
             config=self._config,
             strict=not ignore_page_error,
             borderless=extract_stream_table,
+            join_hyphenated=delete_end_line_hyphen,
         )
 
     def debug_page(
