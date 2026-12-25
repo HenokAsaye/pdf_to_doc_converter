@@ -30,6 +30,9 @@ goes straight to `layout/` instead of through an engine.
   logic. It shows progress with `on_progress` (see below) and colors output
   itself; neither is part of the conversion. `pdf2doc table` has its own parser
   and calls `api.extract_tables`.
+- **`page_list.py`** reads page lists such as `1,3,5-8`. Everything but the command
+  line counts pages from 0. Name pages in messages with `errors.page_number`, so
+  that `--one-based` can count them from 1.
 - **`table_output.py`** formats extracted tables as plain text or CSV files.
 - **`batch.py`** turns the files and folders on the command line into a list of
   PDFs, each with its output path or the reason it cannot be converted. It checks
