@@ -164,6 +164,19 @@ arguments work as in `convert`; a page that cannot be read has its tables left
 out, with a logged warning. On the command line, use
 [`pdf2doc table`](#tables-as-text-or-csv).
 
+### Seeing the detected layout
+
+If a page converts badly, `debug_pdf` shows what pdf2doc found on it:
+
+```python
+pdf2doc.convert("report.pdf", debug_pdf="debug_report.pdf")
+```
+
+See [Why a page converts badly](#why-a-page-converts-badly) for what it shows.
+`layout_file="layout.json"` writes the same layout as JSON, with every position
+and size. Its contents follow pdf2doc's internal model and may change between
+versions. Only the layout engine can write these two.
+
 ### Tuning the layout
 
 To tune how the layout is interpreted, pass a `LayoutConfig`. Every threshold
@@ -210,6 +223,11 @@ cv.close()
 As in pdf2docx, it includes tables without borders only with
 `extract_stream_table=True`. It also accepts the three keywords above.
 
+`Converter.debug_page(i, docx_filename, debug_pdf, layout_file)` converts page `i`
+and draws the layout found on it over the page, by default in `debug_report.pdf`
+beside `report.pdf`. Unlike pdf2docx, it writes a layout file only if you name
+one, in pdf2doc's own format.
+
 ## Command line
 
 ```bash
@@ -225,6 +243,7 @@ pdf2doc input.pdf --lang amh            # OCR in Amharic (default: eng)
 pdf2doc input.pdf --workers 4           # convert pages in 4 processes
 pdf2doc input.pdf --engine pdf2docx     # use the pdf2docx engine (see below)
 pdf2doc input.pdf --strict              # fail if any page cannot be converted
+pdf2doc input.pdf --debug               # also show the detected layout in a PDF
 pdf2doc input.pdf --quiet               # only errors, warnings, final summary
 pdf2doc input.pdf --verbose             # announce each file, show elapsed time
 pdf2doc table input.pdf                 # print the tables (see below)
@@ -267,6 +286,25 @@ nothing is written unless you pass `--force`. `--start`, `--end`, `--password`,
 code is 0 even if the PDF has no tables, and 1 if it cannot be read.
 
 To convert the PDFs in a folder named `table`, write it as `./table`.
+
+### Why a page converts badly
+
+`--debug` also writes a copy of the PDF with the layout pdf2doc found drawn over
+each page. It goes beside the `.docx`, with `debug_` before its name:
+
+```bash
+pdf2doc report.pdf --debug   # writes report.docx and debug_report.pdf
+```
+
+Text spans, rows, paragraphs, columns, tables, rules, pictures, headers, and
+footers are outlined in different colors, with a key below the page. Each is a
+layer that you can hide in a PDF reader that supports layers. Blocks are numbered
+in reading order, and the panel beside the page describes them, such as
+`4  paragraph, left, 1 tab stop(s)`. Below a page that failed is the reason.
+
+With a folder, use `--out-dir`, or the next run on that folder converts the debug
+PDFs too. The debug PDF of an encrypted PDF is not encrypted. Only the layout
+engine supports `--debug`.
 
 ### Many PDFs at once
 
