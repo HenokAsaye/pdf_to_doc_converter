@@ -9,6 +9,7 @@ import pytest
 from docx import Document
 
 from pdf2doc import Converter, parse
+from tests.samples import SAMPLES
 
 
 def _text(docx) -> str:
@@ -69,6 +70,7 @@ def test_signatures_match_pdf2docx():
 
     assert names(parse) == names(pdf2docx.parse)
     assert names(Converter.convert, True) == names(pdf2docx.Converter.convert, True)
+    assert names(Converter.extract_tables, True) == names(pdf2docx.Converter.extract_tables, True)
     assert names(Converter.__init__, True) == names(pdf2docx.Converter.__init__, True)
 
 
@@ -76,3 +78,37 @@ def test_parse_accepts_path_objects(valid_pdf, tmp_path):
     result = parse(Path(valid_pdf), tmp_path / "out.docx")
 
     assert result.pages_converted == 1
+
+
+def test_pdf2docx_table_example_runs_unchanged(tmp_path, capsys):
+    pdf_file = SAMPLES["table"](tmp_path)
+
+    # The example from pdf2docx's documentation.
+    cv = Converter(pdf_file)
+    tables = cv.extract_tables(start=0, end=1)
+    cv.close()
+
+    for table in tables:
+        print(table)
+
+    assert capsys.readouterr().out == (
+        "[['Metric', 'Before', 'After'], ['Pages', '12', '12'], ['Tables', '5', '3']]\n"
+    )
+
+
+@pytest.mark.parametrize("sample", ["table", "rotated", "borderless", "chart"])
+def test_extract_tables_returns_what_pdf2docx_does(sample, tmp_path):
+    pdf2docx = pytest.importorskip("pdf2docx")
+    pdf = SAMPLES[sample](tmp_path)
+    original = pdf2docx.Converter(pdf)
+    expected = original.extract_tables()
+    original.close()
+
+    assert Converter(pdf).extract_tables() == expected
+
+
+def test_extract_tables_takes_pdf2docx_options(tmp_path):
+    converter = Converter(SAMPLES["borderless"](tmp_path))
+
+    assert converter.extract_tables(0, None, [0]) == []
+    assert len(converter.extract_tables(extract_stream_table=True, ignore_page_error=False)) == 1
