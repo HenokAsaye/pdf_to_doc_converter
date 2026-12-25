@@ -259,6 +259,7 @@ named constants in `model.py`.
 | --- | --- |
 | `tests/unit/` | One step at a time, using model objects built by `tests/factories.py`. Fast; no PDF involved. |
 | `tests/integration/` | The API, CLI, engines, and full PDF → `.docx` conversions using PDFs built in code (`tests/pdfs.py`). |
+| `tests/integration/test_examples.py` | Runs `examples/demo.py` on the sample PDFs for users, with and without Tesseract. |
 | `tests/integration/test_snapshots.py` | Converts each document in `tests/samples.py` and compares a readable description of the result with `tests/snapshots/`. |
 
 When a change alters the output on purpose, run `pytest --update-snapshots`
