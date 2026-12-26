@@ -19,13 +19,14 @@ pdf2doc report.pdf    # writes report.docx
 | Has real text (you can select it in a PDF reader) | Works well. The words are copied exactly, and the layout comes out close to the PDF. |
 | Is a scan or photo | Needs [Tesseract](#scanned-pdfs), a free OCR program. Clean printed pages read well, but check the result. |
 | Is a scan of a table drawn with lines | Works badly. Most of the table's text is lost. |
-| Has many text boxes, or artwork behind its text | Converts, but needs cleaning up in Word. |
+| Is a complex form, or has many text boxes or artwork behind its text | Converts, but needs cleaning up in Word. |
 
-> **Status:** early development. The Python API may still change before version 1.0.
+> **Status:** beta. The Python API may still change before version 1.0.
 
 **Contents:** [Install](#install) · [First conversion](#your-first-conversion) ·
 [Command line](#command-line) · [Python](#python) · [Scanned PDFs](#scanned-pdfs) ·
-[What is kept](#what-is-kept) · [Troubleshooting](#troubleshooting) ·
+[What is kept](#what-is-kept) ·
+[Compared with pdf2docx](#compared-with-pdf2docx) · [Troubleshooting](#troubleshooting) ·
 [How it works](#how-it-works) · [Contributing](#contributing)
 
 ## Install
@@ -46,23 +47,15 @@ py -m venv .venv
 .venv\Scripts\Activate.ps1
 ```
 
-Then install the latest version from GitHub:
+Then install pdf2doc:
 
 ```bash
-pip install "pdf2doc-layout[ocr] @ https://github.com/HenokAsaye/pdf_to_doc_converter/archive/refs/heads/main.zip"
+pip install "pdf2doc-layout[ocr]"
 pdf2doc --help
 ```
 
 Activate the environment again whenever you open a new terminal. To update pdf2doc
-later, or to replace the PyPI version, run `pip uninstall pdf2doc-layout` first and then
-the install command again. Otherwise pip sees the same version number and changes
-nothing.
-
-> **Do not use the PyPI version yet.** `pip install pdf2doc-layout` installs 0.1.0, the
-> first release. It has no OCR, table extraction, `--pages`, or folder conversion, and
-> much of what this page describes is missing from it. The
-> [changelog](https://github.com/HenokAsaye/pdf_to_doc_converter/blob/main/CHANGELOG.md)
-> lists what is new since then, under *Unreleased*.
+later, run `pip install --upgrade "pdf2doc-layout[ocr]"`.
 
 To read scans, also [install Tesseract](#scanned-pdfs). There is a
 [Docker image](#docker) to build too.
@@ -180,8 +173,27 @@ of all when the PDF's font is not installed on your computer. The
 [limitations](https://github.com/HenokAsaye/pdf_to_doc_converter/blob/main/docs/LIMITATIONS.md)
 say exactly what is not handled yet.
 
+## Compared with pdf2docx
+
+Both libraries converted the same 33 PDFs, of 11 types, which we made for this. These are
+the averages for the 30 that are not scans, measured with LibreOffice, not with Word:
+
+| 30 PDFs with real text | pdf2doc | pdf2docx |
+| --- | ---: | ---: |
+| Looks like the PDF | **94.9%** | 71.5% |
+| Wrong or missing characters | **0.9%** | 2.8% |
+| Page count | **100%** | 93.3% |
+| Tables found | **86.7%** | 76.7% |
+| Images kept | **100%** | 96.7% |
+| Paragraphs kept whole | 89.4% | **89.7%** |
+| Time per page | **0.06 s** | 0.12 s |
+
+pdf2doc looks closer to the PDF in all 11 types of document. It also reads scans, which
+pdf2docx leaves as pictures. pdf2docx still does better at paragraphs in lists and
+around pictures, and at tables without borders whose cells hold several lines.
+
 The [benchmark](https://github.com/HenokAsaye/pdf_to_doc_converter/blob/main/docs/BENCHMARK.md)
-compares pdf2doc with pdf2docx on the same PDFs, and shows where each does better.
+has every result, says how they are measured, and lets you run it yourself.
 
 ## Docker
 
@@ -202,7 +214,7 @@ The last command converts `report.pdf` in the current folder. `--user` makes the
 | --- | --- |
 | `pdf2doc: command not found` | Activate the virtual environment again (see [Install](#install)). |
 | `error: externally-managed-environment` | Your system protects its own Python. Use a virtual environment (see [Install](#install)). |
-| `unrecognized arguments: --pages`, or another option from this page | You have the old PyPI version. Run `pip uninstall pdf2doc-layout`, then install from GitHub (see [Install](#install)). |
+| `unrecognized arguments: --pages`, or another option from this page | You have an old version. Run `pip install --upgrade "pdf2doc-layout[ocr]"`. |
 | `OCR needs the Tesseract engine` | The PDF has scanned pages. Install Tesseract (see [Scanned PDFs](#scanned-pdfs)). |
 | `Tesseract has no language data for ...` | Install that language's pack, as the message says. `tesseract --list-langs` shows what you have. |
 | Text from a scan is garbled | Name the document's language, such as `--lang fra`. A sharper scan helps too. |
@@ -255,3 +267,7 @@ takes you from there to a pull request.
 
 [MIT](https://github.com/HenokAsaye/pdf_to_doc_converter/blob/main/LICENSE): you may use,
 change, and share pdf2doc, also in commercial projects, if you keep the license notice.
+
+pdf2doc reads PDFs with [PyMuPDF](https://pymupdf.readthedocs.io/en/latest/about.html#license-and-copyright),
+as pdf2docx does. PyMuPDF has its own license: the GNU AGPL 3.0, or a commercial one from
+Artifex. Check that it fits before you put pdf2doc in a product that is not open source.

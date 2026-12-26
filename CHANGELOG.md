@@ -7,6 +7,14 @@ include breaking changes.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-26
+
+The first beta. It reads scans, keeps much more of a page's layout, and converts many
+PDFs at once. In the [benchmark](docs/BENCHMARK.md), on the 30 PDFs that are not scans, the
+result looks like the PDF by 94.9%, against 71.5% for pdf2docx 0.5.13, has 0.9% wrong or
+missing characters against 2.8%, and takes 0.06 seconds per page against 0.12. The looks
+were measured with LibreOffice, not with Word.
+
 ### Added
 - A benchmark that converts the same PDFs with pdf2doc and pdf2docx and scores both on
   looks, text, structure, speed, memory, and errors: `scripts/benchmark.py`. The
@@ -100,9 +108,10 @@ include breaking changes.
   with a message naming it and how to install it.
 - Keep rotated and vertical text instead of dropping it. Text turned 90 or 270
   degrees (side labels, vertical headings) is set to read in its direction; a
-  vertical header inside a bordered table stays in its cell, and a label
-  elsewhere becomes a one-cell table. Text at other angles is kept upright so
-  none is lost.
+  vertical header inside a bordered table stays in its cell, a label beside the
+  rest of the page, such as the stamp arXiv puts on papers, stands at its place
+  in a text box, and one among the text becomes a one-cell table. Text at other
+  angles is kept upright so none is lost.
 - Convert pages in parallel worker processes for long documents, with
   identical output. Set it with the `workers` argument to `convert()`, the
   `--workers` flag, or pdf2docx's `multi_processing` and `cpu_count` on
@@ -126,9 +135,6 @@ include breaking changes.
 - Tables with borders stand where they do in the PDF. They were 5.4 points too far to
   the left, and each row was too tall by the width of a line, which pushed down
   everything below a long table.
-- Vertical text beside the rest of the page, such as the stamp arXiv puts on papers,
-  stands at its place in a text box. It used to be set among the text, and pushed
-  everything below it down by its own length, onto another page.
 - A line as long as the text is wide no longer wraps early because of rounding,
   which could push the end of every page onto an extra one.
 - Fonts made to replace a well-known one, such as Nimbus Roman in LaTeX papers,
@@ -200,5 +206,6 @@ First public release.
   from the PDF's metadata.
 - Type hints (`py.typed`).
 
-[Unreleased]: https://github.com/HenokAsaye/pdf_to_doc_converter/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/HenokAsaye/pdf_to_doc_converter/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/HenokAsaye/pdf_to_doc_converter/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/HenokAsaye/pdf_to_doc_converter/releases/tag/v0.1.0

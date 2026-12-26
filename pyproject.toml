@@ -12,7 +12,7 @@ license = "MIT"
 authors = [{ name = "HenokAsaye" }]
 keywords = ["pdf", "docx", "word", "converter", "pdf-to-word", "pdf2docx", "layout", "cli"]
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 4 - Beta",
     "Environment :: Console",
     "Intended Audience :: Developers",
     "Intended Audience :: End Users/Desktop",

@@ -10,7 +10,7 @@ from pdf2doc.api import ConversionError, ConversionResult, convert, extract_tabl
 from pdf2doc.compat import Converter, parse
 from pdf2doc.layout import LayoutConfig
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "ConversionError",
