@@ -261,10 +261,17 @@ named constants in `model.py`.
 | `tests/integration/` | The API, CLI, engines, and full PDF → `.docx` conversions using PDFs built in code (`tests/pdfs.py`). |
 | `tests/integration/test_examples.py` | Runs `examples/demo.py` on the sample PDFs for users, with and without Tesseract. |
 | `tests/integration/test_snapshots.py` | Converts each document in `tests/samples.py` and compares a readable description of the result with `tests/snapshots/`. |
+| `tests/unit/test_benchmark.py`, `tests/integration/test_benchmark.py` | The documents and scores of the benchmark, and its command, if LibreOffice is installed. |
 
 `tests/unit/test_docs.py` checks that the guides link to places that exist and use
 options that exist. The README is for new users, so keep it short, and put details in
 the guides: `COMMAND_LINE.md`, `PYTHON.md`, `SCANS.md`, and `LIMITATIONS.md`.
+
+`scripts/benchmark.py` compares the output with pdf2docx's, using the code in
+`benchmarks/`. It is not a test: nothing fails if a score drops, so run it before and
+after a change to the layout. [BENCHMARK.md](BENCHMARK.md) explains the scores. Its
+documents are not those of `tests/samples.py`, so that the converter is not judged only
+on what it was tuned for.
 
 When a change alters the output on purpose, run `pytest --update-snapshots`
 and commit the updated snapshots, so the change is visible in review. To

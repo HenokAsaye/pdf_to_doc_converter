@@ -180,6 +180,9 @@ of all when the PDF's font is not installed on your computer. The
 [limitations](https://github.com/HenokAsaye/pdf_to_doc_converter/blob/main/docs/LIMITATIONS.md)
 say exactly what is not handled yet.
 
+The [benchmark](https://github.com/HenokAsaye/pdf_to_doc_converter/blob/main/docs/BENCHMARK.md)
+compares pdf2doc with pdf2docx on the same PDFs, and shows where each does better.
+
 ## Docker
 
 With Docker you don't need Python. The image has no Tesseract, so it cannot read scans.
