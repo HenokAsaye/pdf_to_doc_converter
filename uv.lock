@@ -1306,6 +1306,16 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+benchmark = [
+    { name = "numpy", version = "2.2.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version == '3.11.*'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "pdf2docx" },
+    { name = "pillow", version = "12.3.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
+    { name = "pillow", version = "13.0.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
+    { name = "psutil" },
+    { name = "pytesseract" },
+]
 dev = [
     { name = "build" },
     { name = "pillow", version = "12.3.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
@@ -1330,11 +1340,16 @@ pdf2docx = [
 requires-dist = [
     { name = "build", marker = "extra == 'dev'", specifier = ">=1.0" },
     { name = "lxml", specifier = ">=4.9" },
+    { name = "numpy", marker = "extra == 'benchmark'", specifier = ">=1.24" },
+    { name = "pdf2docx", marker = "extra == 'benchmark'", specifier = ">=0.5.8" },
     { name = "pdf2docx", marker = "extra == 'pdf2docx'", specifier = ">=0.5.8" },
+    { name = "pillow", marker = "extra == 'benchmark'", specifier = ">=9" },
     { name = "pillow", marker = "extra == 'dev'", specifier = ">=9" },
     { name = "pillow", marker = "extra == 'ocr'", specifier = ">=9" },
     { name = "pre-commit", marker = "extra == 'dev'", specifier = ">=3.5" },
+    { name = "psutil", marker = "extra == 'benchmark'", specifier = ">=5.9" },
     { name = "pymupdf", specifier = ">=1.24" },
+    { name = "pytesseract", marker = "extra == 'benchmark'", specifier = ">=0.3.10" },
     { name = "pytesseract", marker = "extra == 'dev'", specifier = ">=0.3.10" },
     { name = "pytesseract", marker = "extra == 'ocr'", specifier = ">=0.3.10" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7" },
@@ -1343,7 +1358,7 @@ requires-dist = [
     { name = "tqdm", specifier = ">=4.66" },
     { name = "twine", marker = "extra == 'dev'", specifier = ">=5.0" },
 ]
-provides-extras = ["dev", "ocr", "pdf2docx"]
+provides-extras = ["benchmark", "dev", "ocr", "pdf2docx"]
 
 [[package]]
 name = "pdf2docx"
