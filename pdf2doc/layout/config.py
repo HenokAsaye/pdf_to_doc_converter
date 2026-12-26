@@ -46,6 +46,9 @@ class LayoutConfig:
     page_image_max_pixels: int = 25_000_000
     """Largest image that stands in for a page; very large pages get a lower
     resolution so they fit."""
+    picture_min_level: float = 0.5
+    """Pictures share a line when they are level for at least this share of the lower
+    one's height."""
     min_graphic_side: float = 12.0
     """Vector graphics smaller than this on either side, such as bullets and
     icons, are ignored."""

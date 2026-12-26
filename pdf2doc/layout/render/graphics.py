@@ -21,15 +21,21 @@ def render_picture(document, block: PictureBlock) -> None:
         fmt.left_indent = Pt(block.left_indent)
     if block.page_break_before:
         fmt.page_break_before = True
-    picture = block.picture
-    try:
-        paragraph.add_run().add_picture(
-            BytesIO(picture.data),
-            width=Pt(picture.x1 - picture.x0),
-            height=Pt(picture.y1 - picture.y0),
-        )
-    except UnrecognizedImageError:
-        return
+    start = block.picture.x0 - block.left_indent
+    for picture in block.pictures:
+        if picture is not block.picture:
+            fmt.tab_stops.add_tab_stop(Pt(picture.x0 - start))
+            paragraph.add_run("\t")
+        try:
+            shape = paragraph.add_run().add_picture(
+                BytesIO(picture.data),
+                width=Pt(picture.x1 - picture.x0),
+                height=Pt(picture.y1 - picture.y0),
+            )
+        except UnrecognizedImageError:
+            continue
+        for side in ("distT", "distB", "distL", "distR"):
+            shape._inline.set(side, "0")  # LibreOffice leaves a gap when these are missing.
 
 
 def render_floating(paragraph, floating: FloatingPicture) -> None:

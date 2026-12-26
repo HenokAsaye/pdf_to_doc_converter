@@ -14,7 +14,7 @@ from docx import Document
 from pdf2doc.api import convert
 from pdf2doc.layout.config import DEFAULT_CONFIG
 from pdf2doc.layout.extract import extract_page
-from tests.pdfs import place_image
+from tests.pdfs import build_pdf, place_image
 
 WIDTH, HEIGHT = 60, 40
 RED, GREEN, BLUE, YELLOW = (255, 0, 0), (0, 200, 0), (0, 0, 255), (255, 255, 0)
@@ -218,3 +218,23 @@ def test_docx_holds_the_image_as_displayed(tmp_path):
     (shape,) = document.inline_shapes
     assert shape.width.pt == pytest.approx(80, abs=1)
     assert shape.height.pt == pytest.approx(120, abs=1)
+
+
+def test_pictures_beside_each_other_share_a_line(tmp_path):
+    def draw(page, _):
+        page.insert_text((72, 80), "Before and after")
+        for x in (72, 320):
+            picture = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 20, 10))
+            picture.clear_with(x % 256)
+            page.insert_image((x, 100, x + 200, 200), pixmap=picture)
+        page.insert_text((72, 240), "Text below both")
+
+    convert(build_pdf(tmp_path, draw), tmp_path / "out.docx")
+
+    document = Document(tmp_path / "out.docx")
+    (line,) = [p for p in document.paragraphs if p._p.xpath(".//w:drawing")]
+    assert len(line._p.xpath(".//w:drawing")) == 2
+    (tab,) = line.paragraph_format.tab_stops
+    assert abs(tab.position.pt - 248) <= 1
+    for inline in document.inline_shapes:
+        assert inline._inline.get("distL") == inline._inline.get("distR") == "0"
