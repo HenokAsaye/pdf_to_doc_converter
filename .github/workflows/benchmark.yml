@@ -1,0 +1,72 @@
+name: Benchmark
+
+# Compares pdf2doc with pdf2docx every week and commits the results to
+# docs/BENCHMARK.md. A pull request that changes the benchmark only runs it.
+on:
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/benchmark.yml"
+      - "benchmarks/**"
+      - "scripts/benchmark.py"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benchmark-${{ github.ref }}
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.7"
+          python-version: "3.12"
+      - name: Install LibreOffice, Tesseract, and fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libreoffice-writer tesseract-ocr fonts-liberation fonts-urw-base35
+      - run: uv sync --locked --extra benchmark
+      - run: uv run --no-sync python scripts/benchmark.py --update docs/BENCHMARK.md | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        with:
+          name: page
+          path: docs/BENCHMARK.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: files
+          path: |
+            build/benchmark/results.json
+            build/benchmark/pdf
+            build/benchmark/converted
+
+  # Apart from the run, so that only this job may write to the repository.
+  publish:
+    needs: run
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: page
+          path: docs
+      - name: Commit the results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/BENCHMARK.md
+          git diff --cached --quiet && exit 0
+          git commit -m "Update the benchmark results"
+          git pull --rebase
+          git push

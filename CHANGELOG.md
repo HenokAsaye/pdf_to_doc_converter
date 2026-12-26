@@ -8,6 +8,9 @@ include breaking changes.
 ## [Unreleased]
 
 ### Added
+- A benchmark that converts the same PDFs with pdf2doc and pdf2docx and scores both on
+  looks, text, structure, speed, memory, and errors: `scripts/benchmark.py`. The
+  results are in `docs/BENCHMARK.md` and are updated every week.
 - Guides for the command line, Python, scanned PDFs, and limitations, in `docs/`. The
   README is shorter: it takes a new user from installing pdf2doc to a first
   conversion, and says what works well and what does not.
