@@ -109,7 +109,9 @@ def find_graphics(
         if _text_cover(region, texts) > config.graphic_max_text_cover:
             continue
         overlapped = [box_of(p) for p in pictures if intersection(region, box_of(p))]
-        regions.append(_with_labels(union([region, *overlapped]), texts, config))
+        region = _with_labels(union([region, *overlapped]), texts, config)
+        if sum(contains_center(region, text) for text in texts) <= config.graphic_max_texts:
+            regions.append(region)
     on_page = (intersection(region, page_box) for region in _merge(regions, 0.0))
     return [region for region in on_page if region is not None]
 

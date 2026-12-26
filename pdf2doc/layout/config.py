@@ -57,6 +57,10 @@ class LayoutConfig:
     graphic_max_text_cover: float = 0.3
     """Drawings with text over more than this share of their area decorate the
     text, which is kept instead of an image of both."""
+    graphic_max_texts: int = 100
+    """Drawings with more pieces of text than this among them are a form or a page of
+    boxes, not a graphic: its text is kept, and its shapes are left out. The figures
+    of research papers have up to 40, and a page of a tax form over 200."""
     graphic_label_gap: float = 5.0
     """Text at most this far from a vector graphic can be a label of it,
     such as those along a chart's axes."""
