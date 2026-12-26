@@ -1,18 +1,16 @@
 properties title='' author=''
-section 612x792 margins L72 R251.8 T110 B72
+section 612x792 margins L72 R251.8 T136.2 B72
 body font Arial 10
 
-TABLE 1x1 widths=['15.1'] borderless
-  cell 0,0 dir=tbRl
-    P
-      'Costs (top-down)' size=11
 P indent=40 line=16.8
   'Quarterly figures' bold size=14
+  [text box at 536.7,110 vert 'Costs (top-down)']
+P line=3.1
 TABLE 1x1 widths=['15.1'] borderless
   cell 0,0 dir=btLr
     P
       'Revenue (bottom-up)' size=11
-P line=1
+P line=40
 TABLE 2x2 widths=['24', '264']
   cell 0,0 lines=T0.75,L0.75,B0.75,R0.75 dir=btLr
     P

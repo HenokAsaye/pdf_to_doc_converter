@@ -5,8 +5,13 @@ from __future__ import annotations
 from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import nsdecls, qn
 from docx.shared import Pt
+from docx.text.paragraph import Paragraph
 
+from pdf2doc.layout.geometry import Box
 from pdf2doc.layout.model import Border, Rule
+
+_COMPATIBILITY = "http://schemas.openxmlformats.org/markup-compatibility/2006"
+_SHAPES = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape"
 
 # Word rejects documents whose pPr/tblPr/tcPr/sectPr children are out of schema order, so
 # hand-built elements are inserted before whichever of these already exist.
@@ -182,6 +187,37 @@ def anchored(
     anchor.insert(3, inline.extent)
     anchor.extend(list(inline))
     return anchor
+
+
+def add_text_box(paragraph, box: Box, direction: str) -> Paragraph:
+    """Add a text box over box, in points from the page's top-left corner, that moves
+    no text, and return the empty paragraph in it. direction is how its text reads:
+    "vert270" upwards or "vert" downwards."""
+    x0, y0, x1, y1 = box
+    width, height = Pt(max(1.0, x1 - x0)), Pt(max(1.0, y1 - y0))
+    shape_id = paragraph.part.next_id
+    choice = parse_xml(
+        f'<mc:AlternateContent xmlns:mc="{_COMPATIBILITY}" xmlns:wps="{_SHAPES}"'
+        f' {nsdecls("w", "wp", "a")}><mc:Choice Requires="wps"><w:drawing>'
+        '<wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0"'
+        f' relativeHeight="{shape_id}" behindDoc="0" locked="0" layoutInCell="1"'
+        ' allowOverlap="1"><wp:simplePos x="0" y="0"/>'
+        f'<wp:positionH relativeFrom="page"><wp:posOffset>{Pt(x0)}</wp:posOffset></wp:positionH>'
+        f'<wp:positionV relativeFrom="page"><wp:posOffset>{Pt(y0)}</wp:posOffset></wp:positionV>'
+        f'<wp:extent cx="{width}" cy="{height}"/><wp:effectExtent l="0" t="0" r="0" b="0"/>'
+        f'<wp:wrapNone/><wp:docPr id="{shape_id}" name="Text Box {shape_id}"/>'
+        f'<wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri="{_SHAPES}"><wps:wsp>'
+        '<wps:cNvSpPr txBox="1"/><wps:spPr>'
+        f'<a:xfrm><a:off x="0" y="0"/><a:ext cx="{width}" cy="{height}"/></a:xfrm>'
+        '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln>'
+        "</wps:spPr><wps:txbx><w:txbxContent><w:p/></w:txbxContent></wps:txbx>"
+        f'<wps:bodyPr vert="{direction}" lIns="0" tIns="0" rIns="0" bIns="0"/>'
+        "</wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></mc:Choice>"
+        "</mc:AlternateContent>"
+    )
+    paragraph.add_run()._r.append(choice)
+    (inside,) = choice.iter(qn("w:p"))
+    return Paragraph(inside, paragraph)
 
 
 def _shading(color: str):

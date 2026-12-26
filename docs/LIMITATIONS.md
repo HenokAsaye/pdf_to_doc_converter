@@ -46,9 +46,9 @@ The layout engine is new. It does not yet handle:
   to page, stay in the body too.
 - **Rotated or vertical text**: text turned 90 or 270 degrees (side labels,
   vertical headings) is kept and set to read in its direction. A vertical header
-  inside a bordered table stays in its cell; a label elsewhere becomes a one-cell
-  table placed in reading order, not floated beside the text. Upside-down text is
-  kept but set upright.
+  inside a bordered table stays in its cell. A label beside everything else on the page
+  becomes a text box at its place, one for each line, and one among the text becomes a
+  one-cell table in reading order. Upside-down text is kept but set upright.
 - **Fonts**: they are not embedded in the `.docx`.
 
 For documents that rely on these, the pdf2docx engine is still available as an

@@ -95,7 +95,7 @@ def _paragraph(paragraph: Paragraph, indent: str) -> list[str]:
 
 
 def _run(run: Run) -> str:
-    drawing = run._r.find(qn("w:drawing"))
+    drawing = next(run._r.iter(qn("w:drawing")), None)
     if drawing is not None:
         return _picture(drawing)
     font = run.font
@@ -130,6 +130,10 @@ def _picture(drawing) -> str:
         _pt(Emu(int(anchor.find(f"{qn(f'wp:{axis}')}/{qn('wp:posOffset')}").text)))
         for axis in ("positionH", "positionV")
     )
+    texts = [text.text for text in anchor.iter(qn("w:t"))]
+    if texts:
+        (turn,) = (item.get("vert") for item in anchor.iter() if item.tag.endswith("}bodyPr"))
+        return f"[text box at {x},{y} {turn} {''.join(texts)!r}]"
     gaps = (_pt(Emu(int(anchor.get(side)))) for side in ("distL", "distR"))
     return f"[floating picture at {x},{y} wrap L{next(gaps)} R{next(gaps)}]"
 

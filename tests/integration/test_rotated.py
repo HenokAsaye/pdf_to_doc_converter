@@ -31,15 +31,72 @@ def labelled_pdf(tmp_path) -> str:
     return str(path)
 
 
-def test_vertical_labels_keep_their_text_and_reading_direction(labelled_pdf, tmp_path):
+def _labels(document) -> dict[str, tuple[str, float, float]]:
+    """The text boxes by their text: how it is turned, and where the box is."""
+    found = {}
+    for drawing in document.element.body.iter(qn("w:drawing")):
+        text = "".join(t.text for t in drawing.iter(qn("w:t")))
+        (direction,) = (e.get("vert") for e in drawing.iter() if e.tag.endswith("}bodyPr"))
+        x, y = (int(e.text) / 12700 for e in drawing.iter(qn("wp:posOffset")))
+        found[text] = (direction, x, y)
+    return found
+
+
+def test_labels_beside_the_text_stand_at_their_place_and_move_nothing(labelled_pdf, tmp_path):
     from pdf2doc.api import convert
 
     output = tmp_path / "labels.docx"
     convert(labelled_pdf, str(output))
 
-    cells = _cells(str(output))
-    assert cells["Reads up"] == "btLr"
-    assert cells["Reads down"] == "tbRl"
+    document = Document(str(output))
+    labels = _labels(document)
+    direction, x, _ = labels["Reads up"]
+    assert direction == "vert270" and 28 <= x <= 40
+    direction, x, y = labels["Reads down"]
+    assert direction == "vert" and 355 <= x <= 365 and 95 <= y <= 101
+    assert document.tables == []
+    assert [p.text for p in document.paragraphs] == ["Body text"]
+
+
+def test_label_among_the_text_is_a_table_cell(tmp_path):
+    from pdf2doc.api import convert
+
+    pdf = tmp_path / "among.pdf"
+    doc = pymupdf.open()
+    page = doc.new_page(width=400, height=400)
+    page.insert_text((60, 60), "Text across the whole width of the page", fontsize=12)
+    page.insert_text((150, 200), "Reads up", fontsize=11, rotate=90)
+    page.insert_text((60, 300), "More text below it", fontsize=12)
+    doc.save(pdf)
+    doc.close()
+    output = tmp_path / "among.docx"
+
+    convert(str(pdf), str(output))
+
+    assert _cells(str(output))["Reads up"] == "btLr"
+    assert _labels(Document(str(output))) == {}
+
+
+def test_page_with_only_vertical_text_stays_one_page(tmp_path):
+    from pdf2doc.api import convert
+
+    pdf = tmp_path / "sideways.pdf"
+    doc = pymupdf.open()
+    doc.new_page(width=400, height=400).insert_text((60, 60), "First page", fontsize=12)
+    page = doc.new_page(width=400, height=400)
+    for x in range(80, 200, 15):
+        page.insert_text((x, 350), f"A long line of sideways text at {x}", rotate=90)
+    doc.new_page(width=400, height=400).insert_text((60, 60), "Last page", fontsize=12)
+    doc.save(pdf)
+    doc.close()
+    output = tmp_path / "sideways.docx"
+
+    convert(str(pdf), str(output))
+
+    document = Document(str(output))
+    assert len(_labels(document)) == 8
+    breaks = [p.paragraph_format.page_break_before for p in document.paragraphs]
+    assert breaks == [None, True, True]
 
 
 def test_horizontal_text_is_untouched_alongside_vertical_text(labelled_pdf, tmp_path):

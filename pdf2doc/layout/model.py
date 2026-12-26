@@ -446,6 +446,9 @@ class PageLayout:
     width: float
     height: float
     blocks: list[Block]
+    labels: list[RotatedLine] = field(default_factory=list)
+    """Vertical text beside everything else on the page. It is placed on the page
+    by itself, so it takes no room among blocks."""
     break_before: bool = True
     image: Picture | None = None
     """The whole page as one picture, when it could not be converted; blocks is

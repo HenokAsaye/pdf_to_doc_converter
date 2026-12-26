@@ -22,6 +22,7 @@ from pdf2doc.layout.analyze.running import (
     without_running,
 )
 from pdf2doc.layout.analyze.sections import SectionPlan, plan_sections
+from pdf2doc.layout.analyze.side_labels import side_labels
 from pdf2doc.layout.analyze.spacing import assign_spacing
 from pdf2doc.layout.analyze.tables import table_block
 from pdf2doc.layout.config import LayoutConfig
@@ -66,8 +67,9 @@ def layout_page(
     Spacing is assigned separately (assign_spacing) once the document's top
     margin is known.
     """
+    labels, rotated = side_labels(content)
     obstacles = [(t.y0, t.y1) for t in content.tables]
-    obstacles += [(line.y0, line.y1) for line in content.rotated]
+    obstacles += [(line.y0, line.y1) for line in rotated]
     split = split_columns(
         build_rows(content.spans, config),
         content.pictures,
@@ -81,12 +83,16 @@ def layout_page(
     blocks = [
         *_flow(split.rows, inline, split.rules, left, right, config),
         *(table_block(table, config) for table in content.tables),
-        *(RotatedTextBlock(line, left_indent=max(0.0, line.x0 - left)) for line in content.rotated),
+        *(RotatedTextBlock(line, left_indent=max(0.0, line.x0 - left)) for line in rotated),
         *(_columns_block(region, config) for region in split.regions),
     ]
     blocks.sort(key=lambda b: b.top)
     return PageLayout(
-        width=content.width, height=content.height, blocks=blocks, image=content.image
+        width=content.width,
+        height=content.height,
+        blocks=blocks,
+        labels=labels,
+        image=content.image,
     )
 
 
