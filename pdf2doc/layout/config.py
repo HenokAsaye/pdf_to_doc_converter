@@ -120,6 +120,10 @@ class LayoutConfig:
     # Paragraphs
     max_line_pitch: float = 1.7
     """Lines further apart than this (x font size) start a new paragraph."""
+    min_line_pitch: float = 1.0
+    """Smallest height (x font size) a line at the top of a page is cut down to, so
+    that the text of all pages can start where it should. Word cuts off the tops of
+    letters in lower lines."""
     pitch_tolerance: float = 0.25
     """Allowed variation (x font size) of line spacing within a paragraph."""
     size_tolerance: float = 0.6

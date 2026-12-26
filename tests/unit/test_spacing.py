@@ -6,7 +6,7 @@ from pdf2doc.layout.analyze.paragraphs import build_paragraphs
 from pdf2doc.layout.analyze.rows import build_rows
 from pdf2doc.layout.analyze.spacing import assign_spacing, first_line_height
 from pdf2doc.layout.config import DEFAULT_CONFIG
-from pdf2doc.layout.model import DEFAULT_PITCH, DESCENT, Column, ColumnsBlock
+from pdf2doc.layout.model import DEFAULT_PITCH, LINE_DESCENT, Column, ColumnsBlock
 from tests.factories import span
 
 
@@ -21,7 +21,7 @@ def test_space_before_places_each_paragraph_at_its_pdf_position():
 
     assign_spacing([first, second], top=first.top)
 
-    assert first.top == pytest.approx(100 - pitch + DESCENT * 10)
+    assert first.top == pytest.approx(100 - (1 - LINE_DESCENT) * pitch)
     assert first.space_before == 0
     assert second.space_before == pytest.approx(150 - 100 - pitch)
 

@@ -120,6 +120,9 @@ include breaking changes.
   upright.
 
 ### Fixed
+- Lines of text are at the height they have in the PDF. They were about half a point
+  too high, and up to a few points on a page that starts in the middle of a paragraph.
+  Text in and below a table with borders was too low by the width of its lines.
 - Tables with borders stand where they do in the PDF. They were 5.4 points too far to
   the left, and each row was too tall by the width of a line, which pushed down
   everything below a long table.

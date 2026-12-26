@@ -163,9 +163,18 @@ def test_table_starts_and_ends_where_it_does_in_the_pdf(tmp_path):
             place = (xs[index % 2] + 8, ys[index // 2] + 20)
             page.insert_text(place, f"Cell {index}", fontsize=11)
 
-    (table,) = _convert(tmp_path, draw).tables
+    document = _convert(tmp_path, draw)
+    (table,) = document.tables
 
     indent = table._tbl.tblPr.find(qn("w:tblInd"))
     padding = 5.4
     assert abs(int(indent.get(qn("w:w"))) / 20 - (xs[0] - 72 + padding)) <= 1
     assert [round(row.height.pt) for row in table.rows] == [30 - width, 30 - width]
+
+    # A fifth of a line's height, 1.2 times the font size, is below its baseline. The
+    # table's top line reaches half its width above and below the edge.
+    line = 1.2 * 11
+    above = document.paragraphs[1].paragraph_format.line_spacing.pt
+    assert abs(above - (ys[0] - width / 2 - (80 + 0.2 * line))) <= 0.1
+    in_cell = table.cell(0, 0).paragraphs[0].paragraph_format.space_before.pt
+    assert abs(in_cell - (ys[0] + 20 - 0.8 * line - (ys[0] + width / 2))) <= 0.1

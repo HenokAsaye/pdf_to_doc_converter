@@ -1,36 +1,36 @@
 properties title='' author=''
-section 612x792 margins L72 R71.8 T86.2 B72
+section 612x792 margins L72 R71.8 T86.5 B72
 body font Arial 11
 
 P line=16.8
   'Results' bold size=14
-P line=17.1
+P line=16.2
 TABLE 3x3 widths=['148', '160', '160']
   cell 0,0 lines=T0.75,L0.75,B0.75,R0.75
-    P indent=0.6 before=6.1 line=13.2
+    P indent=0.6 before=6 line=13.2
       'Metric' bold
   cell 0,1 lines=T0.75,L0.75,B0.75,R0.75
-    P indent=0.6 before=6.1 line=13.2
+    P indent=0.6 before=6 line=13.2
       'Before' bold
   cell 0,2 lines=T0.75,L0.75,B0.75,R0.75
-    P indent=0.6 before=6.1 line=13.2
+    P indent=0.6 before=6 line=13.2
       'After' bold
   cell 1,0 lines=T0.75,L0.75,B0.75,R0.75
-    P indent=0.6 before=6.1 line=13.2
+    P indent=0.6 before=6 line=13.2
       'Pages'
   cell 1,1 lines=T0.75,L0.75,B0.75,R0.75
-    P indent=0.6 before=6.1 line=13.2
+    P indent=0.6 before=6 line=13.2
       '12'
   cell 1,2 lines=T0.75,L0.75,B0.75,R0.75
-    P indent=0.6 before=6.1 line=13.2
+    P indent=0.6 before=6 line=13.2
       '12'
   cell 2,0 lines=T0.75,L0.75,B0.75,R0.75
-    P indent=0.6 before=6.1 line=13.2
+    P indent=0.6 before=6 line=13.2
       'Tables'
   cell 2,1 lines=T0.75,L0.75,B0.75,R0.75
-    P indent=0.6 before=6.1 line=13.2
+    P indent=0.6 before=6 line=13.2
       '5'
   cell 2,2 lines=T0.75,L0.75,B0.75,R0.75
-    P indent=0.6 before=6.1 line=13.2
+    P indent=0.6 before=6 line=13.2
       '3'
 P

@@ -1,14 +1,12 @@
 from __future__ import annotations
 
-from itertools import pairwise
-
 import pytest
 
 from pdf2doc.layout.analyze import layout_page
 from pdf2doc.layout.analyze.borderless import find_borderless_tables
 from pdf2doc.layout.analyze.rows import build_rows
 from pdf2doc.layout.config import DEFAULT_CONFIG
-from pdf2doc.layout.model import DESCENT, ColumnsBlock, PageContent, TableBlock
+from pdf2doc.layout.model import LINE_DESCENT, ColumnsBlock, PageContent, TableBlock
 from tests.factories import span
 
 HEADER = ("Region", "Q1", "Q2")
@@ -57,8 +55,13 @@ def test_each_row_is_as_tall_as_the_line_spacing():
     (table,) = _find(*_table_rows([HEADER, *DATA], first=100, pitch=15)).tables
 
     edges = table.table.row_edges
-    assert [b - a for a, b in pairwise(edges)] == pytest.approx([12.0, 15.0, 15.0, 15.0])
-    assert edges[0] == pytest.approx(100 - 12.0 + DESCENT * 10)
+    pitches = [table.cells[(r, 0)][0].line_pitch for r in range(4)]
+    assert pitches == pytest.approx([12.0, 15.0, 15.0, 15.0])
+    baselines = [
+        edge + (1 - LINE_DESCENT) * pitch for edge, pitch in zip(edges, pitches, strict=False)
+    ]
+    assert baselines == pytest.approx([100, 115, 130, 145])
+    assert edges[-1] - edges[-2] == pytest.approx(15.0)
     assert [table.cells[(r, 0)][0].space_before for r in range(4)] == [0.0] * 4
 
 

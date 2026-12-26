@@ -25,6 +25,7 @@ from pdf2doc.layout.analyze import (
     page_extent,
     paginate,
     plan_sections,
+    shared_top,
     widen_to_running,
     without_running,
 )
@@ -314,6 +315,8 @@ def _layout_section(
     _each_page(lambda page: assign_spacing(page.blocks, top), pages, plan.start)
     bottom = bottom_margin(extents, config, footer_top)
     paginate(pages, extents, bottom, right_gap, config)
+    top = shared_top(pages, top, config)
+    _each_page(lambda page: assign_spacing(page.blocks, _first_top(page, top)), pages, plan.start)
 
     first_frame = None if plan.first is None else frames.pop(0)
     if len(frames) == 2 and (number + (first_frame is not None)) % 2 == 0:
@@ -327,6 +330,12 @@ def _layout_section(
         first_frame=first_frame,
         even_frame=frames[1] if len(frames) == 2 else None,
     )
+
+
+def _first_top(page: PageLayout, top: float) -> float:
+    """Where the first block of page can start: below the end of the paragraph that
+    goes on from the page before, if there is one."""
+    return top + page.continued.height if page.continued else top
 
 
 def _frame(running: Running, left: float, right: float, config: LayoutConfig) -> PageFrame:

@@ -27,7 +27,7 @@ from pdf2doc.layout.analyze.paragraphs import build_paragraphs
 from pdf2doc.layout.config import LayoutConfig
 from pdf2doc.layout.model import (
     DEFAULT_PITCH,
-    DESCENT,
+    LINE_DESCENT,
     Paragraph,
     Row,
     Segment,
@@ -148,9 +148,9 @@ def _table(run: list[Row], columns: list[_Range], config: LayoutConfig) -> Table
     pitches = [b.baseline - a.baseline for a, b in pairwise(run)]
     pitches.insert(0, min([DEFAULT_PITCH * run[0].size, *pitches[:1]]))
     row_edges = [
-        row.baseline - pitch + DESCENT * row.size for row, pitch in zip(run, pitches, strict=True)
+        row.baseline - (1 - LINE_DESCENT) * pitch for row, pitch in zip(run, pitches, strict=True)
     ]
-    row_edges.append(run[-1].baseline + DESCENT * run[-1].size)
+    row_edges.append(run[-1].baseline + LINE_DESCENT * pitches[-1])
     grid = [
         [[seg for seg in row.segments if _inside(seg, column)] for column in columns] for row in run
     ]

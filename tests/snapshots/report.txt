@@ -1,11 +1,11 @@
 properties title='' author=''
-section 612x792 margins L72 R71.8 T272.3 B72
-section 612x792 margins L72 R71.8 T78.3 B67.2
+section 612x792 margins L72 R71.8 T273.1 B72
+section 612x792 margins L72 R71.8 T78.8 B67.2
   pages from 1
-  header at 39.1
+  header at 39.4
     P line=10.8 tabs=right@468 border=bottom:0.5pt+4
       'Annual Report\tAcme Corp' size=9
-  footer at 34.1
+  footer at 33.9
     P align=center line=10.8
       'Page ' size=9
       '1' field=PAGE size=9
