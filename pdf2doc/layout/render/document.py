@@ -12,6 +12,7 @@ from docx.opc.constants import RELATIONSHIP_TYPE
 from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import qn
 from docx.shared import Pt
+from docx.text.paragraph import Paragraph as WordParagraph
 from lxml import etree
 
 from pdf2doc.errors import PageErrors
@@ -34,7 +35,8 @@ from pdf2doc.layout.model import (
 from pdf2doc.layout.render.graphics import render_page_image, render_picture, render_rule
 from pdf2doc.layout.render.headers import HeaderWriter
 from pdf2doc.layout.render.oxml import half_point
-from pdf2doc.layout.render.rotated import render_rotated
+from pdf2doc.layout.render.rotated import render_label, render_rotated
+from pdf2doc.layout.render.spacer import space_above
 from pdf2doc.layout.render.table import render_columns, render_table
 from pdf2doc.layout.render.text import render_paragraph
 
@@ -109,12 +111,29 @@ def _render_page(
     if page.image is not None:
         render_page_image(document, page.image, break_before)
         return
+    start = len(document.element.body) - 1  # The last element is the section.
     if break_before and page.blocks:
         page.blocks[0].page_break_before = True
     elif not page.blocks and page.break_before:  # a blank page
         document.add_paragraph().paragraph_format.page_break_before = break_before or None
     for block in page.blocks:
         _render_block(document, block, body, margins, config)
+    if page.labels:
+        _render_labels(document, page, start, body)
+
+
+def _render_labels(document, page: PageLayout, start: int, body: BodyFont) -> None:
+    """Add the page's labels to a paragraph on it: the first of those written after
+    the first start elements of the document, or a tiny one of their own."""
+    written = list(document.element.body)[start:]
+    anchor = next((item for item in written if item.tag == qn("w:p")), None)
+    if anchor is None:
+        space_above(document, 1.0, False)
+        paragraph = document.paragraphs[-1]
+    else:
+        paragraph = WordParagraph(anchor, document)
+    for line in page.labels:
+        render_label(paragraph, line, body)
 
 
 def _render_block(

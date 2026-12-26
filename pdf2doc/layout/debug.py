@@ -23,6 +23,7 @@ from pdf2doc.layout.model import (
     PageLayout,
     Paragraph,
     PictureBlock,
+    RotatedLine,
     RotatedTextBlock,
     Row,
     RuleBlock,
@@ -161,6 +162,8 @@ class _Drawing:
         if layout.continued is not None:
             self._add_paragraph(layout.continued, "end of the paragraph on the page before")
         self._add_blocks(layout.blocks, following.continued if following else None)
+        for line in layout.labels:
+            self._add_rotated(line)
 
     def finish(self, status: str) -> None:
         """Write the descriptions, the status, and the color key."""
@@ -192,9 +195,12 @@ class _Drawing:
             elif isinstance(block, RuleBlock):
                 self._number(_Kind.RULE, box_of(block.rule), "rule")
             elif isinstance(block, RotatedTextBlock):
-                box = box_of(block.line)
-                self._box(_Kind.ROTATED, box)
-                self._number(_Kind.ROTATED, box, f"text turned {block.line.rotation} degrees")
+                self._add_rotated(block.line)
+
+    def _add_rotated(self, line: RotatedLine) -> None:
+        box = box_of(line)
+        self._box(_Kind.ROTATED, box)
+        self._number(_Kind.ROTATED, box, f"text turned {line.rotation} degrees")
 
     def _add_paragraph(
         self,
