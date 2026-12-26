@@ -146,3 +146,26 @@ def test_bordered_table_sets_the_width_of_each_column(tmp_path):
     widths = [round(column.width.pt) for column in table.columns]
     assert widths == [round(b - a) for a, b in zip(STYLED_XS, STYLED_XS[1:], strict=False)]
     assert table.columns[0].width == Pt(STYLED_XS[1] - STYLED_XS[0])
+
+
+def test_table_starts_and_ends_where_it_does_in_the_pdf(tmp_path):
+    """Word measures a table's indent to its text, not to its side, and makes a row
+    taller than its least height by the line above it."""
+    xs, ys, width = (100, 200, 300), (100, 130, 160), 2
+
+    def draw(page):
+        page.insert_text((72, 80), "Text at the left margin", fontsize=11)
+        for x in xs:
+            page.draw_line((x, ys[0]), (x, ys[-1]), width=width)
+        for y in ys:
+            page.draw_line((xs[0], y), (xs[-1], y), width=width)
+        for index in range(4):
+            place = (xs[index % 2] + 8, ys[index // 2] + 20)
+            page.insert_text(place, f"Cell {index}", fontsize=11)
+
+    (table,) = _convert(tmp_path, draw).tables
+
+    indent = table._tbl.tblPr.find(qn("w:tblInd"))
+    padding = 5.4
+    assert abs(int(indent.get(qn("w:w"))) / 20 - (xs[0] - 72 + padding)) <= 1
+    assert [round(row.height.pt) for row in table.rows] == [30 - width, 30 - width]

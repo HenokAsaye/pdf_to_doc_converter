@@ -20,6 +20,7 @@ from pdf2doc.layout.model import (
     PictureBlock,
     RuleBlock,
     TableBlock,
+    TableBox,
     TableCell,
 )
 from pdf2doc.layout.render.graphics import render_picture, render_rule
@@ -49,11 +50,14 @@ def render_table(
     for column, width in zip(table.columns, widths, strict=True):
         column.width = width
     for row_index, row in enumerate(table.rows):
-        row.height = Pt(box.row_edges[row_index + 1] - box.row_edges[row_index])
+        height = box.row_edges[row_index + 1] - box.row_edges[row_index]
+        row.height = Pt(max(0.0, height - _line_above(box, row_index)))
         row.height_rule = WD_ROW_HEIGHT_RULE.AT_LEAST
         for col_index, cell in enumerate(row.cells):
             cell.width = widths[col_index]
-    set_table_indent(table, max(0.0, box.x0 - margins.left))
+    # Word measures the indent to the text in the first cell, not to the table's side.
+    padding = CELL_PADDING if block.bordered else 0.0
+    set_table_indent(table, max(0.0, box.x0 - margins.left + padding))
 
     for cell in box.cells:
         target = table.cell(cell.row, cell.col)
@@ -80,6 +84,12 @@ def render_table(
             _fit_empty(target.paragraphs[0], cell.y1 - cell.y0)
         if ends_with_table(target):
             space_above(target, 0.0, False)  # Word needs a paragraph to end a cell
+
+
+def _line_above(box: TableBox, row: int) -> float:
+    """The width of the line along the top of row, which Word adds to the least height
+    a row is given."""
+    return max((cell.top.width for cell in box.cells if cell.row == row and cell.top), default=0.0)
 
 
 def _style(table, cell: TableCell) -> None:
