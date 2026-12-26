@@ -191,7 +191,8 @@ class _Drawing:
                     self._number(_Kind.COLUMN, box, f"column {place} of {len(block.columns)}")
                     self._add_blocks(column.blocks)
             elif isinstance(block, PictureBlock):
-                self._number(_Kind.PICTURE, box_of(block.picture), "picture")
+                for picture in block.pictures:
+                    self._number(_Kind.PICTURE, box_of(picture), "picture")
             elif isinstance(block, RuleBlock):
                 self._number(_Kind.RULE, box_of(block.rule), "rule")
             elif isinstance(block, RotatedTextBlock):

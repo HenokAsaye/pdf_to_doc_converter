@@ -160,6 +160,8 @@ include breaking changes.
   there is too little text to safely replace it. Crop isolated, high-contrast
   illustrations without rerunning OCR, and keep the scan when an illustration
   has no clean crop.
+- Pictures beside each other stay on one line. They used to be stacked, which pushed the
+  text below them down, often onto another page.
 
 ### Changed
 - `pages_converted` no longer counts pages that the pdf2docx engine left out

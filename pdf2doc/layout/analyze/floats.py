@@ -1,4 +1,5 @@
-"""Float pictures that have text beside them.
+"""Float pictures that have text beside them, and set pictures that are beside each
+other on one line.
 
 A picture placed in line with the text takes its own lines, so text the PDF
 set beside it is pushed below it. Such a picture is instead anchored to the
@@ -9,7 +10,8 @@ place next to it.
 from __future__ import annotations
 
 from pdf2doc.layout.config import LayoutConfig
-from pdf2doc.layout.model import FloatingPicture, Picture, Row
+from pdf2doc.layout.geometry import overlap
+from pdf2doc.layout.model import FloatingPicture, Picture, PictureBlock, Row
 
 
 def float_pictures(pictures: list[Picture], rows: list[Row], config: LayoutConfig) -> list[Picture]:
@@ -20,6 +22,30 @@ def float_pictures(pictures: list[Picture], rows: list[Row], config: LayoutConfi
         if not _anchor(picture, rows, config):
             inline.append(picture)
     return inline
+
+
+def picture_lines(pictures: list[Picture], left: float, config: LayoutConfig) -> list[PictureBlock]:
+    """A block for each line of pictures, from top to bottom, in a text area that starts
+    at left. Pictures beside each other in the PDF would otherwise be stacked."""
+    lines: list[list[Picture]] = []
+    for picture in sorted(pictures, key=lambda p: p.x0):
+        line = next((line for line in lines if _continues(line[-1], picture, config)), None)
+        if line is None:
+            lines.append([picture])
+        else:
+            line.append(picture)
+    blocks = [
+        PictureBlock(first, left_indent=max(0.0, first.x0 - left), beside=others)
+        for first, *others in lines
+    ]
+    return sorted(blocks, key=lambda block: block.top)
+
+
+def _continues(last: Picture, picture: Picture, config: LayoutConfig) -> bool:
+    """Whether picture is right of last, and level with it."""
+    height = min(last.y1 - last.y0, picture.y1 - picture.y0)
+    level = overlap(last.y0, last.y1, picture.y0, picture.y1)
+    return picture.x0 >= last.x1 and level >= config.picture_min_level * height
 
 
 def _anchor(picture: Picture, rows: list[Row], config: LayoutConfig) -> bool:

@@ -7,7 +7,7 @@ from itertools import pairwise
 
 from pdf2doc.layout.analyze.borderless import find_borderless_tables
 from pdf2doc.layout.analyze.columns import ColumnContent, split_columns
-from pdf2doc.layout.analyze.floats import float_pictures
+from pdf2doc.layout.analyze.floats import float_pictures, picture_lines
 from pdf2doc.layout.analyze.hyphens import join_hyphenated
 from pdf2doc.layout.analyze.pagination import Extent, bottom_margin, page_extent, paginate
 from pdf2doc.layout.analyze.paragraphs import build_paragraphs
@@ -33,7 +33,6 @@ from pdf2doc.layout.model import (
     PageContent,
     PageLayout,
     Picture,
-    PictureBlock,
     RotatedTextBlock,
     Row,
     Rule,
@@ -109,7 +108,7 @@ def _flow(
     borderless = find_borderless_tables(rows, config)
     paragraphs = build_paragraphs(borderless.rows, left, right, config)
     rule_blocks = attach_rules(paragraphs, rules, left, right, config)
-    picture_blocks = [PictureBlock(p, left_indent=max(0.0, p.x0 - left)) for p in pictures]
+    picture_blocks = picture_lines(pictures, left, config)
     return [*paragraphs, *borderless.tables, *rule_blocks, *picture_blocks]
 
 

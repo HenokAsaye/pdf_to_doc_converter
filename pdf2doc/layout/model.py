@@ -360,16 +360,22 @@ class TableBlock:
 class PictureBlock:
     picture: Picture
     left_indent: float
+    beside: list[Picture] = field(default_factory=list)
+    """Pictures to the right of picture on the same line, from left to right."""
     space_before: float = 0.0
     page_break_before: bool = False
 
     @property
+    def pictures(self) -> list[Picture]:
+        return [self.picture, *self.beside]
+
+    @property
     def top(self) -> float:
-        return self.picture.y0
+        return min(picture.y0 for picture in self.pictures)
 
     @property
     def height(self) -> float:
-        return self.picture.y1 - self.picture.y0
+        return max(picture.y1 for picture in self.pictures) - self.top
 
 
 @dataclass
