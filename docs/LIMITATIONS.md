@@ -53,8 +53,8 @@ The layout engine is new. It does not yet handle:
   layout comes out rough, and it can take up several pages.
 - **Dense papers**: pages full of formulas, footnotes, and wide tables can run over, so
   a long paper may get some extra pages.
-- **Google Docs**: it places text within a line differently from LibreOffice, so text can
-  be up to 2 points off there.
+- **Google Docs**: it places text within a line differently from LibreOffice, so text may
+  sit a point or two too high or too low there.
 - **Fonts**: they are not embedded in the `.docx`.
 
 For documents that rely on these, the pdf2docx engine is still available as an
