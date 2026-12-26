@@ -49,6 +49,12 @@ The layout engine is new. It does not yet handle:
   inside a bordered table stays in its cell. A label beside everything else on the page
   becomes a text box at its place, one for each line, and one among the text becomes a
   one-cell table in reading order. Upside-down text is kept but set upright.
+- **Forms**: a page full of small boxes, such as a tax form, keeps its text, but its
+  layout comes out rough, and it can take up several pages.
+- **Dense papers**: pages full of formulas, footnotes, and wide tables can run over, so
+  a long paper may get some extra pages.
+- **Google Docs**: it places text within a line differently from LibreOffice, so text can
+  be up to 2 points off there.
 - **Fonts**: they are not embedded in the `.docx`.
 
 For documents that rely on these, the pdf2docx engine is still available as an
