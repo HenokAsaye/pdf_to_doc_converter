@@ -125,6 +125,10 @@ include breaking changes.
   everything below a long table.
 - A line as long as the text is wide no longer wraps early because of rounding,
   which could push the end of every page onto an extra one.
+- Fonts made to replace a well-known one, such as Nimbus Roman in LaTeX papers,
+  Liberation Sans, or Helvetica Neue, become the font Word has: Times New Roman or
+  Arial. Word could not find them under their own names, and the font shown instead
+  could be wider, so that lines wrapped and pages ran over.
 - Where the page size changes, the empty paragraph before the change is gone. After
   a full page it could become a blank page.
 - Images look as they do in the PDF. Turned and flipped images keep their

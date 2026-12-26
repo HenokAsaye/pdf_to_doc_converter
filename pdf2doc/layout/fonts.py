@@ -18,8 +18,10 @@ _SYMBOL_FONT = re.compile(
     r"dingbats|wingdings|webdings)",
     re.IGNORECASE,
 )
-_BOLD = re.compile(r"bold|black|heavy|semibold|demibold|extrabold|ultrabold", re.IGNORECASE)
-_ITALIC = re.compile(r"italic|oblique|slanted|kursiv", re.IGNORECASE)
+_BOLD = re.compile(
+    r"bold|black|heavy|semibold|demibold|extrabold|ultrabold|medi(?!um)|^bd", re.IGNORECASE
+)
+_ITALIC = re.compile(r"ital|oblique|slanted|kursiv|^(bd|cn|bdcn)?it$", re.IGNORECASE)
 _TEX_BOLD = re.compile(r"^(cmbx|cmb\d|sfbx)", re.IGNORECASE)
 _TEX_ITALIC = re.compile(r"^(cmti|cmsl|cmbxti|sfti|sfsl)", re.IGNORECASE)
 _STYLE_SUFFIX = re.compile(r"(PSMT|PS|MT)$")
@@ -43,6 +45,22 @@ _KNOWN_FAMILIES = {
     "bookantiqua": "Book Antiqua",
     "centurygothic": "Century Gothic",
 }
+
+_LOOKALIKES = (
+    (r"nimbusrom|texgyretermes|liberationserif|tinos|freeserif|times(newroman|ten)?", "times"),
+    (r"nimbussan|texgyreheros|liberationsans|arimo|freesans|helveticaneue|helvetica", "arial"),
+    (r"nimbusmon|texgyrecursor|liberationmono|cousine|freemono|courier", "courier"),
+    (r"urwpalladio|texgyrepagella", "palatino"),
+    (r"carlito", "calibri"),
+    (r"caladea", "cambria"),
+)
+"""Fonts made to be as wide as a well-known one, or nearly so, and the family Word has.
+Under their own names Word would not find them, and a font of another width makes lines
+wrap and pages overflow. The names may go on, as in "NimbusRomNo9L" and "HelveticaLTStd"."""
+_LOOKALIKE_SUFFIX = r"(no9)?(l|lt|lts|ltstd|std|pro|neue)?"
+_LOOKALIKE_PATTERNS = tuple(
+    (re.compile(f"({names}){_LOOKALIKE_SUFFIX}"), family) for names, family in _LOOKALIKES
+)
 
 _TEX_FAMILIES = (
     (re.compile(r"^(cmss|lmsans|sfss)", re.IGNORECASE), "Latin Modern Sans"),
@@ -126,5 +144,8 @@ def _family_name(base: str) -> str:
     key = _STYLE_SUFFIX.sub("", base).replace(" ", "").lower()
     if key in _KNOWN_FAMILIES:
         return _KNOWN_FAMILIES[key]
+    for pattern, known in _LOOKALIKE_PATTERNS:
+        if pattern.fullmatch(key):
+            return _KNOWN_FAMILIES[known]
 
     return _CAMEL_BOUNDARY.sub(" ", _STYLE_SUFFIX.sub("", base)).strip() or base
