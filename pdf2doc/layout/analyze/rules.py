@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pdf2doc.layout.config import LayoutConfig
-from pdf2doc.layout.model import DESCENT, MAX_BORDER_SPACE, Paragraph, Rule, RuleBlock
+from pdf2doc.layout.model import LINE_DESCENT, MAX_BORDER_SPACE, Paragraph, Rule, RuleBlock
 
 
 def attach_rules(
@@ -27,7 +27,7 @@ def attach_rules(
             and rule.y - owner.last_baseline <= config.rule_attach_distance * owner.size
         ):
             owner.border = rule
-            bottom = owner.last_baseline + DESCENT * owner.size
+            bottom = owner.last_baseline + LINE_DESCENT * owner.line_pitch
             space = rule.y - bottom - rule.thickness / 2
             owner.border_space = float(round(min(max(space, 0.0), MAX_BORDER_SPACE)))
         else:

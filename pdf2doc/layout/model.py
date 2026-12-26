@@ -15,7 +15,10 @@ from typing import TypeAlias
 from pdf2doc.layout.fonts import FontInfo
 
 DESCENT = 0.21
-"""Fraction of the font size that Word places below the baseline."""
+"""Fraction of the font size that text reaches below the baseline."""
+LINE_DESCENT = 0.2
+"""Fraction of a line's exact height that is below the baseline, whatever the font
+and its size."""
 SCRIPT_SCALE = 2 / 3
 """Size Word draws superscript and subscript text at, as a fraction of its font size."""
 DEFAULT_PITCH = 1.2
@@ -168,6 +171,18 @@ class TableBox:
     col_edges: list[float]
     row_edges: list[float]
     cells: list[TableCell]
+
+    def line_above(self, row: int) -> float:
+        """The width of the line along the top of row, which takes that much height in
+        Word. The edges of rows are at the middle of their lines."""
+        return max((c.top.width for c in self.cells if c.row == row and c.top), default=0.0)
+
+    @property
+    def line_below(self) -> float:
+        """The width of the line along the bottom of the table."""
+        rows = len(self.row_edges) - 1
+        ends = (c.bottom for c in self.cells if c.row + c.row_span == rows)
+        return max((line.width for line in ends if line), default=0.0)
 
     def all_cells(self) -> Iterator[TableCell]:
         """Every cell, including those of the tables inside cells."""
@@ -328,7 +343,7 @@ class Paragraph:
 
     @property
     def top(self) -> float:
-        return self.first_baseline - self.line_pitch + DESCENT * self.size
+        return self.first_baseline - (1 - LINE_DESCENT) * self.line_pitch
 
     @property
     def height(self) -> float:
@@ -349,11 +364,11 @@ class TableBlock:
 
     @property
     def top(self) -> float:
-        return self.table.y0
+        return self.table.y0 - self.table.line_above(0) / 2
 
     @property
     def height(self) -> float:
-        return self.table.y1 - self.table.y0
+        return self.table.y1 + self.table.line_below / 2 - self.top
 
 
 @dataclass

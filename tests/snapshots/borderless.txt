@@ -1,5 +1,5 @@
 properties title='' author=''
-section 612x792 margins L72 R81.8 T76.2 B72
+section 612x792 margins L72 R81.8 T76.5 B72
 body font Arial 10
 
 P line=16.8
@@ -63,5 +63,5 @@ TABLE 5x4 widths=['21.6', '144.5', '164.9', '70'] borderless
   cell 4,3
     P align=right line=14
       '0.12'
-P align=justify before=31 line=13
+P align=justify before=30.8 line=13
   'Layout reconstruction keeps the structure of the source document intact so that the converted file reads naturally, wraps where it should, and remains easy to edit after conversion without fighting stray breaks, tables, or columns.'

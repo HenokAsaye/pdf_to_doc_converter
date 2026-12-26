@@ -20,7 +20,6 @@ from pdf2doc.layout.model import (
     PictureBlock,
     RuleBlock,
     TableBlock,
-    TableBox,
     TableCell,
 )
 from pdf2doc.layout.render.graphics import render_picture, render_rule
@@ -51,7 +50,7 @@ def render_table(
         column.width = width
     for row_index, row in enumerate(table.rows):
         height = box.row_edges[row_index + 1] - box.row_edges[row_index]
-        row.height = Pt(max(0.0, height - _line_above(box, row_index)))
+        row.height = Pt(max(0.0, height - box.line_above(row_index)))
         row.height_rule = WD_ROW_HEIGHT_RULE.AT_LEAST
         for col_index, cell in enumerate(row.cells):
             cell.width = widths[col_index]
@@ -84,12 +83,6 @@ def render_table(
             _fit_empty(target.paragraphs[0], cell.y1 - cell.y0)
         if ends_with_table(target):
             space_above(target, 0.0, False)  # Word needs a paragraph to end a cell
-
-
-def _line_above(box: TableBox, row: int) -> float:
-    """The width of the line along the top of row, which Word adds to the least height
-    a row is given."""
-    return max((cell.top.width for cell in box.cells if cell.row == row and cell.top), default=0.0)
 
 
 def _style(table, cell: TableCell) -> None:

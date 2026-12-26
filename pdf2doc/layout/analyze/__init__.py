@@ -9,7 +9,13 @@ from pdf2doc.layout.analyze.borderless import find_borderless_tables
 from pdf2doc.layout.analyze.columns import ColumnContent, split_columns
 from pdf2doc.layout.analyze.floats import float_pictures, picture_lines
 from pdf2doc.layout.analyze.hyphens import join_hyphenated
-from pdf2doc.layout.analyze.pagination import Extent, bottom_margin, page_extent, paginate
+from pdf2doc.layout.analyze.pagination import (
+    Extent,
+    bottom_margin,
+    page_extent,
+    paginate,
+    shared_top,
+)
 from pdf2doc.layout.analyze.paragraphs import build_paragraphs
 from pdf2doc.layout.analyze.rows import build_rows
 from pdf2doc.layout.analyze.rules import attach_rules
@@ -50,6 +56,7 @@ __all__ = [
     "layout_page",
     "page_edges",
     "page_extent",
+    "shared_top",
     "paginate",
     "plan_sections",
     "widen_to_running",

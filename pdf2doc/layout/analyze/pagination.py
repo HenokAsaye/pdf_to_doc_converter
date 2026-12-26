@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from pdf2doc.layout.analyze.paragraphs import continues
 from pdf2doc.layout.analyze.spacing import first_line_height
 from pdf2doc.layout.config import LayoutConfig
-from pdf2doc.layout.model import PageContent, PageLayout, Paragraph
+from pdf2doc.layout.model import LINE_DESCENT, PageContent, PageLayout, Paragraph
 
 DEFAULT_MARGIN = 72.0
 
@@ -84,6 +84,27 @@ def paginate(
             _join_continuation(previous, page, previous.width - right_gap, config)
 
 
+def shared_top(pages: list[PageLayout], top: float, config: LayoutConfig) -> float:
+    """Where the text of all pages starts, which is top unless paragraphs that go on
+    from the page before start lower. No space can be added in the middle of a
+    paragraph, so instead the first lines of other pages are made less tall."""
+    lowest = min((page.continued.top for page in pages if page.continued), default=top)
+    if lowest <= top:
+        return top
+    firsts = [page.blocks[0] for page in pages if page.blocks and not page.continued]
+    higher = [block for block in firsts if block.top < lowest]
+    pitches = []
+    for block in higher:
+        if not isinstance(block, Paragraph) or len(block.rows) > 1:
+            return top
+        pitches.append((block.first_baseline - lowest) / (1 - LINE_DESCENT))
+        if pitches[-1] < config.min_line_pitch * block.size:
+            return top
+    for block, pitch in zip(higher, pitches, strict=True):
+        block.line_pitch = pitch
+    return lowest
+
+
 def _join_continuation(
     previous: PageLayout, following: PageLayout, right: float, config: LayoutConfig
 ) -> None:
@@ -97,6 +118,10 @@ def _join_continuation(
     if head.border is not None or tail.is_bullet:
         return
     if continues(head, tail.rows[0], right, config, check_pitch=False):
+        if len(head.rows) == 1 and len(tail.rows) > 1:
+            head.line_pitch = tail.line_pitch
+        else:
+            tail.line_pitch = head.line_pitch
         head.rows.extend(tail.rows)
         following.blocks.pop(0)
         following.continued = tail

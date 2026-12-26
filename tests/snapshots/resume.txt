@@ -1,40 +1,40 @@
 properties title='' author=''
-section 612x792 margins L72 R71.8 T58.2 B72
+section 612x792 margins L72 R71.8 T58.9 B72
 body font Arial 10
 
 P line=26.4
   'Jordan Rivera' bold size=22
-P before=5.5 line=12
+P before=5.1 line=12
   'Springfield, USA  |  jordan@example.com  |  '
   'example.com/jordan' link=https://example.com
 P before=20.1 line=15.6 border=bottom:0.625pt+1
   'Experience' bold size=13
-P before=5.8 line=13.2 tabs=right@468
+P before=5.7 line=13.2 tabs=right@468
   'Senior Engineer\t' bold size=11
   '2021 - Present' size=11
 P before=1.8 line=12 tabs=right@468
   'Acme Corp\tRemote' italic
 P style='List Bullet' indent=20 first=-12 before=2 line=12
   'Designed and maintained services that process millions of documents every day.'
-P style='List Bullet' indent=20 first=-12 before=1 line=13
+P style='List Bullet' indent=20 first=-12 before=1.2 line=13
   'Led a team of four engineers through a migration to a new storage platform while keeping every customer workflow running without interruption.'
-P before=7 line=13.2 tabs=right@468
+P before=6.8 line=13.2 tabs=right@468
   'Software Engineer\t' bold size=11
   '2018 - 2021' size=11
 P before=1.8 line=12 tabs=right@468
   'Globex\tSpringfield, USA' italic
 P style='List Bullet' indent=20 first=-12 before=2 line=12
   'Designed and maintained services that process millions of documents every day.'
-P style='List Bullet' indent=20 first=-12 before=1 line=13
+P style='List Bullet' indent=20 first=-12 before=1.2 line=13
   'Led a team of four engineers through a migration to a new storage platform while keeping every customer workflow running without interruption.'
-P before=9.1 line=15.6 border=bottom:0.625pt+1
+P before=8.9 line=15.6 border=bottom:0.625pt+1
   'Education' bold size=13
-P before=5.8 line=13.2 tabs=right@468
+P before=5.7 line=13.2 tabs=right@468
   'B.Sc. Computer Science\t' bold size=11
   '2014 - 2018' size=11
 P before=1.8 line=12 tabs=right@468
   'State University\tUSA' italic
 P style='List Bullet' indent=20 first=-12 before=2 line=12
   'Designed and maintained services that process millions of documents every day.'
-P style='List Bullet' indent=20 first=-12 before=1 line=13
+P style='List Bullet' indent=20 first=-12 before=1.2 line=13
   'Led a team of four engineers through a migration to a new storage platform while keeping every customer workflow running without interruption.'

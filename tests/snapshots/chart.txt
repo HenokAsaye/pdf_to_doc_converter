@@ -1,12 +1,12 @@
 properties title='' author=''
-section 612x792 margins L72 R84.8 T78.3 B72
+section 612x792 margins L72 R84.8 T78.8 B72
 body font Arial 11
 
 P line=14
   'Layout reconstruction keeps the structure of the source document intact so that the converted file reads naturally, wraps where it should, and remains easy to edit after conversion without fighting stray breaks, tables, or columns.'
-P indent=49 before=39.2
+P indent=49 before=38.7
   [picture 279.5x155.2]
-P before=15.4 line=12
+P before=15.7 line=12
   'Figure 1: Revenue per quarter, in millions' size=10
-P before=16.2 line=14
+P before=16.4 line=14
   'Layout reconstruction keeps the structure of the source document intact so that the converted file reads naturally, wraps where it should, and remains easy to edit after conversion without fighting stray breaks, tables, or columns.'

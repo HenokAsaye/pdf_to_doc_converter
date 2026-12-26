@@ -1,10 +1,10 @@
 properties title='' author=''
-section 612x792 margins L72 R71.8 T72.2 B72
+section 612x792 margins L72 R71.8 T72.7 B72
 body font Times New Roman 11
 
 P align=center line=21.6
   'On Faithful Conversion' bold size=18
-P align=justify before=14.7 line=15.4
+P align=justify before=14.9 line=15.4
   'Layout reconstruction keeps the structure of the source document intact so that the converted file reads naturally, wraps where it should, and remains easy to edit after conversion without fighting stray breaks, tables, or columns. Layout reconstruction keeps the structure of the source document intact so that the converted file reads naturally, wraps where it should, and remains easy to edit after conversion without fighting stray breaks, tables, or columns.'
 P align=justify before=42.8 line=15.4
   'Layout reconstruction keeps the structure of the source document intact so that the converted file reads naturally, wraps where it should, and remains easy to edit after conversion without fighting stray breaks, tables, or columns. Layout reconstruction keeps the structure of the source document intact so that the converted file reads naturally, wraps where it should, and remains easy to edit after conversion without fighting stray breaks, tables, or columns.'
