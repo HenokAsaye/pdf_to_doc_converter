@@ -120,6 +120,9 @@ include breaking changes.
   upright.
 
 ### Fixed
+- Tables with borders stand where they do in the PDF. They were 5.4 points too far to
+  the left, and each row was too tall by the width of a line, which pushed down
+  everything below a long table.
 - A line as long as the text is wide no longer wraps early because of rounding,
   which could push the end of every page onto an extra one.
 - Where the page size changes, the empty paragraph before the change is gone. After
