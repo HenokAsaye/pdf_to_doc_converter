@@ -157,6 +157,16 @@ def test_graphic_covers_its_labels_but_not_text_nearby():
     assert found == [(84, 95, 200, 215)]
 
 
+def test_form_full_of_boxes_and_text_is_no_graphic():
+    boxes = [(x, y, x + 8, y + 8) for y in range(100, 700, 15) for x in range(80, 500, 60)]
+    labels = [(x + 12, y, x + 30, y + 8) for x, y, *_ in boxes]
+    form = Artwork(blocks=boxes, lines=[(80, y, 500, y + 1) for y in range(110, 700, 15)])
+
+    assert len(labels) > DEFAULT_CONFIG.graphic_max_texts
+    assert _find(form, texts=labels) == []
+    assert len(_find(form, texts=labels[:20])) == 1
+
+
 def test_graphic_takes_in_the_picture_it_is_drawn_on():
     photo = Picture(50.0, 50.0, 300.0, 300.0, b"")
     assert _find(Artwork(shapes=[SHAPE]), pictures=[photo]) == [(50, 50, 300, 300)]

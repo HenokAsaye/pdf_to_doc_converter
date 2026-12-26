@@ -124,6 +124,8 @@ include breaking changes.
   which could push the end of every page onto an extra one.
 - Where the page size changes, the empty paragraph before the change is gone. After
   a full page it could become a blank page.
+- A form or a page full of small boxes, such as a tax form, keeps its text. The boxes
+  used to turn most of the page into one picture, whose text could not be edited.
 - Images look as they do in the PDF. Turned and flipped images keep their
   orientation, transparent ones stay see-through, and CMYK, spot, and other
   colors become the right RGB. Images over 36 megapixels are scaled down, and an
